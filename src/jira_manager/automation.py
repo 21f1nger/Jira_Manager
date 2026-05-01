@@ -261,6 +261,25 @@ def list_agent_tasks(conn: sqlite3.Connection, *, limit: int = 50) -> list[dict[
     return result
 
 
+def get_agent_task(conn: sqlite3.Connection, task_id: int) -> dict[str, Any]:
+    row = conn.execute(
+        """
+        SELECT id, jira_issue_id, issue_key, strategy_id, status, prompt,
+               response_schema_json, response_json, created_at, updated_at, error
+        FROM agent_tasks
+        WHERE id = ?
+        """,
+        (task_id,),
+    ).fetchone()
+    if row is None:
+        raise KeyError(task_id)
+    item = _row_to_dict(row)
+    item["response_schema"] = json.loads(item.pop("response_schema_json"))
+    response_json = item.pop("response_json")
+    item["response"] = json.loads(response_json) if response_json else None
+    return item
+
+
 def create_duplicate_title_proposals(conn: sqlite3.Connection, *, limit: int = 20) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
@@ -344,3 +363,94 @@ def create_codex_classification_task(conn: sqlite3.Connection, *, jira_issue_id:
     )
     conn.commit()
     return next(task for task in list_agent_tasks(conn, limit=1) if task["id"] == cursor.lastrowid)
+
+
+def _validate_codex_classification_response(response: dict[str, Any]) -> dict[str, Any]:
+    errors: list[str] = []
+    action = response.get("action")
+    confidence = response.get("confidence")
+    reason = response.get("reason")
+    requires_operator_approval = response.get("requires_operator_approval")
+    target_project = response.get("target_project")
+    request_type = response.get("request_type")
+
+    if isinstance(confidence, bool) or not isinstance(confidence, int | float) or not 0 <= float(confidence) <= 1:
+        errors.append("confidence must be a number from 0 to 1")
+    if action not in {"no_action", "move_issue", "set_request_type", "ask_operator"}:
+        errors.append("action must be one of: no_action, move_issue, set_request_type, ask_operator")
+    if not isinstance(reason, str) or not reason.strip():
+        errors.append("reason must be a non-empty string")
+    if not isinstance(requires_operator_approval, bool):
+        errors.append("requires_operator_approval must be a boolean")
+    if action == "move_issue" and not isinstance(target_project, str):
+        errors.append("target_project is required for move_issue")
+    if action == "set_request_type" and not isinstance(request_type, str):
+        errors.append("request_type is required for set_request_type")
+    if target_project is not None and not isinstance(target_project, str):
+        errors.append("target_project must be a string or null")
+    if request_type is not None and not isinstance(request_type, str):
+        errors.append("request_type must be a string or null")
+    if errors:
+        raise ValueError("; ".join(errors))
+
+    return {
+        "confidence": float(confidence),
+        "action": action,
+        "target_project": target_project.strip() if isinstance(target_project, str) else None,
+        "request_type": request_type.strip() if isinstance(request_type, str) else None,
+        "reason": reason.strip(),
+        "requires_operator_approval": requires_operator_approval,
+    }
+
+
+def submit_agent_task_response(
+    conn: sqlite3.Connection,
+    *,
+    task_id: int,
+    response: dict[str, Any],
+) -> dict[str, Any]:
+    task = get_agent_task(conn, task_id)
+    if task["strategy_id"] != "codex-classify-unknown":
+        raise ValueError(f"Unsupported agent task strategy: {task['strategy_id']}")
+
+    now = utc_now()
+    try:
+        normalized = _validate_codex_classification_response(response)
+    except ValueError as exc:
+        conn.execute(
+            """
+            UPDATE agent_tasks
+            SET status = 'failed', response_json = ?, updated_at = ?, error = ?
+            WHERE id = ?
+            """,
+            (json.dumps(response, ensure_ascii=False, sort_keys=True), now, str(exc), task_id),
+        )
+        conn.commit()
+        raise
+
+    proposed_action = None
+    if normalized["action"] != "no_action":
+        proposed_action = _insert_proposed_action(
+            conn,
+            jira_issue_id=task["jira_issue_id"],
+            issue_key=task["issue_key"],
+            source="codex_agent",
+            strategy_id=task["strategy_id"],
+            action_type=normalized["action"],
+            confidence=normalized["confidence"],
+            payload=normalized,
+        )
+
+    conn.execute(
+        """
+        UPDATE agent_tasks
+        SET status = 'completed', response_json = ?, updated_at = ?, error = NULL
+        WHERE id = ?
+        """,
+        (json.dumps(normalized, ensure_ascii=False, sort_keys=True), now, task_id),
+    )
+    conn.commit()
+    return {
+        "task": get_agent_task(conn, task_id),
+        "proposed_action": proposed_action,
+    }

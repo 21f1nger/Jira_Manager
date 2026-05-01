@@ -118,7 +118,10 @@
    - exposes SSE `/api/stream` for live database refresh
    - exposes local automation APIs for strategy state, proposed actions, and Codex tasks
 7. Browser renders the live table and automation drawer.
-8. Automation drawer writes only local automation metadata, not Jira.
+8. `Ask Codex` creates an `agent_tasks` row for the selected issue.
+9. A Codex JSON response can be submitted back through the drawer or API.
+10. `automation.submit_agent_task_response` validates the response and creates a local `proposed_actions` row for actionable responses.
+11. Automation drawer writes only local automation metadata, not Jira.
 
 ## Module Index
 
@@ -135,7 +138,7 @@
 - `src/jira_manager/collector_ui.py`
   Rich-based collection cycle, live table, and menu helpers.
 - `src/jira_manager/automation.py`
-  Registered automation strategies, local proposed actions, and local Codex task creation.
+  Registered automation strategies, local proposed actions, local Codex task creation, and validated agent-response ingestion.
 - `src/jira_manager/move_issue.py`
   HTTP-only Jira project move workflow, move form parsing, Customer Request Type handling, and REST verification.
   Target project ids and issue type ids are resolved dynamically from Jira project metadata.

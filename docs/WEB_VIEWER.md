@@ -55,6 +55,8 @@ It is not a public web application. It is intended to run locally through:
   Create a local Codex classification task with a strict JSON response schema.
 - `GET /api/automation/agent-tasks`
   Local agent tasks.
+- `POST /api/automation/agent-tasks/{task_id}/response`
+  Save a Codex JSON response, validate it against the classification contract, mark the task `completed` or `failed`, and create a local `proposed_actions` row for actionable responses.
 
 ## Automation Model
 
@@ -121,3 +123,14 @@ Codex-facing tasks should request a strict JSON-only answer. The first classific
 ```
 
 The backend must validate the JSON before converting it into a proposed action. Invalid or partial responses must not trigger Jira writes.
+
+Validation behavior:
+
+- `confidence` must be a number from `0` to `1`.
+- `action` must be `no_action`, `move_issue`, `set_request_type`, or `ask_operator`.
+- `reason` must be non-empty.
+- `requires_operator_approval` must be boolean.
+- `move_issue` requires `target_project`.
+- `set_request_type` requires `request_type`.
+- Valid actionable responses create local `proposed_actions`; `no_action` only completes the task.
+- Invalid responses mark the task `failed` with an error and do not create a proposed action.

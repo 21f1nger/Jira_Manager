@@ -24,7 +24,8 @@ This file stores project goals that are not implemented yet, but should not be l
   - First implementation: `collect-auto` renders a live Rich table with latest issue states.
   - Web implementation: `jira-manager web-viewer` serves a live issue table, issue detail panel, filters, and automation drawer.
   - Automation drawer currently manages local strategy state, proposed actions, and Codex tasks only.
-  - Still missing: approval workflow, validated agent response ingestion, Jira-writing execution layer, richer detail view, and strategy-specific configuration UI.
+  - Validated agent response ingestion is implemented for Codex classification tasks.
+  - Still missing: approval workflow, Jira-writing execution layer, richer detail view, and strategy-specific configuration UI.
 
 ### GOAL-002: Agent-oriented structured logging
 

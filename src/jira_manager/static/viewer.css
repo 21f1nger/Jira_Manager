@@ -25,7 +25,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
@@ -319,6 +320,39 @@ tr.selected {
 .listItem {
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
+}
+
+.agentTask p {
+  margin-top: 6px;
+}
+
+.agentTask textarea {
+  display: block;
+  width: 100%;
+  min-height: 110px;
+  margin: 10px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  resize: vertical;
+  color: var(--text);
+  background: #fff;
+}
+
+.agentTask pre {
+  overflow: auto;
+  margin: 10px 0 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fbfcfd;
+  color: var(--text);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.errorText {
+  color: var(--danger);
 }
 
 @media (max-width: 980px) {

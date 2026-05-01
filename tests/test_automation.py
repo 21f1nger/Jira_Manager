@@ -7,6 +7,7 @@ from jira_manager.automation import (
     list_proposed_actions,
     list_strategy_states,
     set_strategy_enabled,
+    submit_agent_task_response,
 )
 from jira_manager.db import connect, init_db
 from jira_manager.repository import upsert_issue_snapshot
@@ -69,3 +70,52 @@ def test_codex_classification_task_has_schema(tmp_path) -> None:
             "requires_operator_approval",
         ]
         assert tasks[0]["issue_key"] == "HD-1"
+
+
+def test_agent_response_creates_proposed_action(tmp_path) -> None:
+    with connect(tmp_path / "db.sqlite3") as conn:
+        init_db(conn)
+        upsert_issue_snapshot(conn, _issue("1", "HD-1", "Move me"))
+        task = create_codex_classification_task(conn, jira_issue_id="1")
+
+        result = submit_agent_task_response(
+            conn,
+            task_id=task["id"],
+            response={
+                "confidence": 0.82,
+                "action": "move_issue",
+                "target_project": "LOG",
+                "request_type": "Консультация",
+                "reason": "Looks like a logistics request.",
+                "requires_operator_approval": True,
+            },
+        )
+        actions = list_proposed_actions(conn)
+        tasks = list_agent_tasks(conn)
+
+        assert result["task"]["status"] == "completed"
+        assert result["proposed_action"]["action_type"] == "move_issue"
+        assert actions[0]["payload"]["target_project"] == "LOG"
+        assert tasks[0]["response"]["confidence"] == 0.82
+
+
+def test_invalid_agent_response_marks_task_failed(tmp_path) -> None:
+    with connect(tmp_path / "db.sqlite3") as conn:
+        init_db(conn)
+        upsert_issue_snapshot(conn, _issue("1", "HD-1", "Unknown"))
+        task = create_codex_classification_task(conn, jira_issue_id="1")
+
+        try:
+            submit_agent_task_response(
+                conn,
+                task_id=task["id"],
+                response={"confidence": 2, "action": "move_issue", "reason": "", "requires_operator_approval": True},
+            )
+        except ValueError as exc:
+            assert "confidence" in str(exc)
+        else:
+            raise AssertionError("invalid response must fail")
+
+        tasks = list_agent_tasks(conn)
+        assert tasks[0]["status"] == "failed"
+        assert "confidence" in tasks[0]["error"]

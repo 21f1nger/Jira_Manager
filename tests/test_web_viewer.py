@@ -62,6 +62,18 @@ def test_web_viewer_issues_and_strategy_api(tmp_path) -> None:
         json={"enabled": True, "mode": "suggest"},
     ).json()
     task = client.post("/api/automation/agent-tasks/codex-classify/1").json()
+    response = client.post(
+        f"/api/automation/agent-tasks/{task['id']}/response",
+        json={
+            "response": {
+                "confidence": 0.6,
+                "action": "ask_operator",
+                "reason": "No durable rule matched.",
+                "requires_operator_approval": True,
+            }
+        },
+    ).json()
+    proposed_actions = client.get("/api/automation/proposed-actions").json()
 
     assert issues["items"][0]["current_issue_key"] == "HD-1"
     assert {item["id"] for item in strategies["items"]} >= {
@@ -70,3 +82,5 @@ def test_web_viewer_issues_and_strategy_api(tmp_path) -> None:
     }
     assert enabled["enabled"] is True
     assert task["issue_key"] == "HD-1"
+    assert response["task"]["status"] == "completed"
+    assert proposed_actions["items"][0]["action_type"] == "ask_operator"

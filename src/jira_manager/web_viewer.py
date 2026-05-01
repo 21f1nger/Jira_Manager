@@ -17,6 +17,7 @@ from jira_manager.automation import (
     list_proposed_actions,
     list_strategy_states,
     set_strategy_enabled,
+    submit_agent_task_response,
 )
 from jira_manager.config import Config
 from jira_manager.db import connect, init_db
@@ -34,6 +35,10 @@ from jira_manager.repository import (
 class StrategyStatePayload(BaseModel):
     enabled: bool
     mode: str | None = None
+
+
+class AgentTaskResponsePayload(BaseModel):
+    response: dict[str, Any]
 
 
 def _row_to_dict(row: Any) -> dict[str, Any]:
@@ -175,6 +180,18 @@ def create_app(config: Config) -> FastAPI:
     def agent_tasks(limit: int = 50) -> dict[str, Any]:
         safe_limit = max(1, min(limit, 200))
         return read_db(lambda conn: {"items": list_agent_tasks(conn, limit=safe_limit)})
+
+    @app.post("/api/automation/agent-tasks/{task_id}/response")
+    def submit_agent_response(task_id: int, payload: AgentTaskResponsePayload) -> dict[str, Any]:
+        def submit(conn):
+            try:
+                return submit_agent_task_response(conn, task_id=task_id, response=payload.response)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail="Agent task not found") from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        return read_db(submit)
 
     @app.get("/api/stream")
     async def stream() -> StreamingResponse:

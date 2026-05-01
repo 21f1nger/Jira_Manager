@@ -216,11 +216,37 @@ function renderActions(actions) {
 
 function renderAgentTasks(tasks) {
   els.agentTasksList.innerHTML = tasks.map((task) => `
-    <div class="listItem">
+    <div class="listItem agentTask">
       <strong>${escapeHtml(task.issue_key || task.jira_issue_id)}</strong> · ${escapeHtml(task.strategy_id)} · ${escapeHtml(task.status)}<br>
-      ${escapeHtml(task.prompt)}
+      <p>${escapeHtml(task.prompt)}</p>
+      ${task.response ? `<pre>${escapeHtml(JSON.stringify(task.response, null, 2))}</pre>` : ""}
+      ${task.error ? `<p class="errorText">${escapeHtml(task.error)}</p>` : ""}
+      ${task.status === "pending" ? `
+        <textarea id="agentResponse${task.id}" name="agentResponse${task.id}" data-agent-response="${task.id}" aria-label="Codex JSON response for ${escapeHtml(task.issue_key || task.jira_issue_id)}" placeholder='{"confidence":0.7,"action":"ask_operator","reason":"...","requires_operator_approval":true}'></textarea>
+        <button type="button" data-submit-agent-response="${task.id}">Submit JSON</button>
+      ` : ""}
     </div>
   `).join("") || '<div class="empty">No agent tasks.</div>';
+  document.querySelectorAll("[data-submit-agent-response]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const taskId = button.dataset.submitAgentResponse;
+      const textarea = document.querySelector(`[data-agent-response="${taskId}"]`);
+      let response;
+      try {
+        response = JSON.parse(textarea.value);
+      } catch {
+        textarea.setCustomValidity("Response must be valid JSON.");
+        textarea.reportValidity();
+        return;
+      }
+      textarea.setCustomValidity("");
+      await api(`/api/automation/agent-tasks/${taskId}/response`, {
+        method: "POST",
+        body: JSON.stringify({ response }),
+      });
+      await loadAutomation();
+    });
+  });
 }
 
 async function createCodexTask() {
