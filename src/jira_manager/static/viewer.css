@@ -312,6 +312,12 @@ tr.selected {
   align-items: flex-start;
 }
 
+.inlineControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .list {
   display: grid;
   gap: 8px;

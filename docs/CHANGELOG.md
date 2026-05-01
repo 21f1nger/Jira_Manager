@@ -61,3 +61,4 @@
 - Updated `AGENTS.md` read order for web viewer and automation workflow tasks.
 - Ran Chrome DevTools MCP analysis of the web viewer, then fixed accessibility findings: labeled filters, inert hidden automation drawer, and added page meta description.
 - Added Codex agent response ingestion for the web viewer: validated JSON responses now complete or fail local agent tasks and create local proposed actions for actionable responses.
+- Added a safe local Hermes classifier for web viewer agent tasks; `Ask Codex` now immediately shows a validated local response while keeping Jira writes disabled.

@@ -57,6 +57,8 @@ It is not a public web application. It is intended to run locally through:
   Local agent tasks.
 - `POST /api/automation/agent-tasks/{task_id}/response`
   Save a Codex JSON response, validate it against the classification contract, mark the task `completed` or `failed`, and create a local `proposed_actions` row for actionable responses.
+- `POST /api/automation/agent-tasks/{task_id}/run-local`
+  Run the safe deterministic local Hermes classifier for a pending task and save the generated JSON response through the same validation path.
 
 ## Automation Model
 
@@ -70,6 +72,14 @@ Current strategy types:
   Python code analyzes local issue state and creates `proposed_actions`.
 - `codex_task`
   Python code creates an `agent_tasks` row with a prompt and required JSON schema for a console Codex agent.
+
+Current agent execution:
+
+- `Ask Codex` creates a task and immediately runs the local Hermes classifier.
+- The local classifier returns `no_action` for closed or unavailable issues.
+- For active issues without a confident durable rule, it returns `ask_operator` and creates a local proposed action.
+- Manual JSON submission remains available for a future external Codex/LLM runner.
+- Neither path writes to Jira.
 
 Current tables:
 

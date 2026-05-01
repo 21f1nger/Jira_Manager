@@ -26,6 +26,7 @@
 - Web viewer automation must be code-registered in Python; UI can toggle and request strategies but must not define arbitrary Jira-writing behavior.
 - Codex-facing work should be represented as local `agent_tasks` with prompt and response schema before any response becomes executable.
 - Codex agent responses must be validated and stored before becoming `proposed_actions`; invalid responses only mark the task failed and must not trigger Jira writes.
+- Until an external LLM runner is configured, `Ask Codex` may use a deterministic local Hermes classifier that returns conservative JSON responses and never writes to Jira.
 
 ## Safety Decisions
 

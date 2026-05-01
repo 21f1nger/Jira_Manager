@@ -25,7 +25,8 @@ This file stores project goals that are not implemented yet, but should not be l
   - Web implementation: `jira-manager web-viewer` serves a live issue table, issue detail panel, filters, and automation drawer.
   - Automation drawer currently manages local strategy state, proposed actions, and Codex tasks only.
   - Validated agent response ingestion is implemented for Codex classification tasks.
-  - Still missing: approval workflow, Jira-writing execution layer, richer detail view, and strategy-specific configuration UI.
+  - `Ask Codex` now runs a conservative local Hermes classifier immediately after task creation.
+  - Still missing: external LLM runner, approval workflow, Jira-writing execution layer, richer detail view, and strategy-specific configuration UI.
 
 ### GOAL-002: Agent-oriented structured logging
 

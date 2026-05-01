@@ -62,6 +62,8 @@ def test_web_viewer_issues_and_strategy_api(tmp_path) -> None:
         json={"enabled": True, "mode": "suggest"},
     ).json()
     task = client.post("/api/automation/agent-tasks/codex-classify/1").json()
+    local_response = client.post(f"/api/automation/agent-tasks/{task['id']}/run-local").json()
+    task = client.post("/api/automation/agent-tasks/codex-classify/1").json()
     response = client.post(
         f"/api/automation/agent-tasks/{task['id']}/response",
         json={
@@ -82,5 +84,7 @@ def test_web_viewer_issues_and_strategy_api(tmp_path) -> None:
     }
     assert enabled["enabled"] is True
     assert task["issue_key"] == "HD-1"
+    assert local_response["task"]["status"] == "completed"
+    assert local_response["proposed_action"]["action_type"] == "ask_operator"
     assert response["task"]["status"] == "completed"
     assert proposed_actions["items"][0]["action_type"] == "ask_operator"

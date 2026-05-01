@@ -6,6 +6,7 @@ from jira_manager.automation import (
     list_agent_tasks,
     list_proposed_actions,
     list_strategy_states,
+    run_local_agent_task,
     set_strategy_enabled,
     submit_agent_task_response,
 )
@@ -26,6 +27,12 @@ def _issue(issue_id: str, key: str, summary: str) -> dict:
             "updated": "2026-05-01T10:00:00.000+0300",
         },
     }
+
+
+def _issue_with_status(issue_id: str, key: str, summary: str, status: str) -> dict:
+    issue = _issue(issue_id, key, summary)
+    issue["fields"]["status"]["name"] = status
+    return issue
 
 
 def test_strategy_state_can_be_enabled(tmp_path) -> None:
@@ -119,3 +126,32 @@ def test_invalid_agent_response_marks_task_failed(tmp_path) -> None:
         tasks = list_agent_tasks(conn)
         assert tasks[0]["status"] == "failed"
         assert "confidence" in tasks[0]["error"]
+
+
+def test_local_agent_completes_closed_issue_without_action(tmp_path) -> None:
+    with connect(tmp_path / "db.sqlite3") as conn:
+        init_db(conn)
+        upsert_issue_snapshot(conn, _issue_with_status("1", "HD-1", "Done", "Закрыто"))
+        task = create_codex_classification_task(conn, jira_issue_id="1")
+
+        result = run_local_agent_task(conn, task_id=task["id"])
+        actions = list_proposed_actions(conn)
+
+        assert result["task"]["status"] == "completed"
+        assert result["task"]["response"]["action"] == "no_action"
+        assert result["proposed_action"] is None
+        assert actions == []
+
+
+def test_local_agent_asks_operator_for_unknown_active_issue(tmp_path) -> None:
+    with connect(tmp_path / "db.sqlite3") as conn:
+        init_db(conn)
+        upsert_issue_snapshot(conn, _issue("1", "HD-1", "Unknown active issue"))
+        task = create_codex_classification_task(conn, jira_issue_id="1")
+
+        result = run_local_agent_task(conn, task_id=task["id"])
+        actions = list_proposed_actions(conn)
+
+        assert result["task"]["status"] == "completed"
+        assert result["task"]["response"]["action"] == "ask_operator"
+        assert actions[0]["action_type"] == "ask_operator"

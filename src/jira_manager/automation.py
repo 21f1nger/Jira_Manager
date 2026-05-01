@@ -280,6 +280,28 @@ def get_agent_task(conn: sqlite3.Connection, task_id: int) -> dict[str, Any]:
     return item
 
 
+def list_pending_agent_tasks(conn: sqlite3.Connection, *, limit: int = 20) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT id, jira_issue_id, issue_key, strategy_id, status, prompt,
+               response_schema_json, response_json, created_at, updated_at, error
+        FROM agent_tasks
+        WHERE status = 'pending'
+        ORDER BY created_at ASC, id ASC
+        LIMIT ?
+        """,
+        (limit,),
+    )
+    result = []
+    for row in rows:
+        item = _row_to_dict(row)
+        item["response_schema"] = json.loads(item.pop("response_schema_json"))
+        response_json = item.pop("response_json")
+        item["response"] = json.loads(response_json) if response_json else None
+        result.append(item)
+    return result
+
+
 def create_duplicate_title_proposals(conn: sqlite3.Connection, *, limit: int = 20) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
@@ -454,3 +476,65 @@ def submit_agent_task_response(
         "task": get_agent_task(conn, task_id),
         "proposed_action": proposed_action,
     }
+
+
+def run_local_agent_task(conn: sqlite3.Connection, *, task_id: int) -> dict[str, Any]:
+    task = get_agent_task(conn, task_id)
+    if task["status"] != "pending":
+        return {"task": task, "proposed_action": None}
+    if task["strategy_id"] != "codex-classify-unknown":
+        raise ValueError(f"Unsupported agent task strategy: {task['strategy_id']}")
+
+    issue = conn.execute(
+        """
+        SELECT jira_issue_id, current_issue_key, current_project_key, current_status,
+               current_summary, current_availability
+        FROM issues
+        WHERE jira_issue_id = ?
+        """,
+        (task["jira_issue_id"],),
+    ).fetchone()
+    if issue is None:
+        response = {
+            "confidence": 1.0,
+            "action": "ask_operator",
+            "target_project": None,
+            "request_type": None,
+            "reason": "Local issue row was not found for this agent task.",
+            "requires_operator_approval": True,
+        }
+        return submit_agent_task_response(conn, task_id=task_id, response=response)
+
+    status = (issue["current_status"] or "").lower()
+    availability = issue["current_availability"] or "active"
+    if availability != "active":
+        response = {
+            "confidence": 0.95,
+            "action": "no_action",
+            "target_project": None,
+            "request_type": None,
+            "reason": f"Issue is not currently active in Jira availability tracking: {availability}.",
+            "requires_operator_approval": False,
+        }
+    elif "закры" in status:
+        response = {
+            "confidence": 0.9,
+            "action": "no_action",
+            "target_project": None,
+            "request_type": None,
+            "reason": "Issue is already closed; local agent does not propose Jira changes.",
+            "requires_operator_approval": False,
+        }
+    else:
+        response = {
+            "confidence": 0.45,
+            "action": "ask_operator",
+            "target_project": None,
+            "request_type": None,
+            "reason": (
+                "No active durable ticket-handling rule confidently matches this issue. "
+                "Ask the operator what to do, then convert repeated guidance into a rule."
+            ),
+            "requires_operator_approval": True,
+        }
+    return submit_agent_task_response(conn, task_id=task_id, response=response)

@@ -16,6 +16,7 @@ from jira_manager.automation import (
     list_agent_tasks,
     list_proposed_actions,
     list_strategy_states,
+    run_local_agent_task,
     set_strategy_enabled,
     submit_agent_task_response,
 )
@@ -192,6 +193,18 @@ def create_app(config: Config) -> FastAPI:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         return read_db(submit)
+
+    @app.post("/api/automation/agent-tasks/{task_id}/run-local")
+    def run_local_agent(task_id: int) -> dict[str, Any]:
+        def run(conn):
+            try:
+                return run_local_agent_task(conn, task_id=task_id)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail="Agent task not found") from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        return read_db(run)
 
     @app.get("/api/stream")
     async def stream() -> StreamingResponse:

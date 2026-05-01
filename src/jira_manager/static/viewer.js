@@ -223,10 +223,21 @@ function renderAgentTasks(tasks) {
       ${task.error ? `<p class="errorText">${escapeHtml(task.error)}</p>` : ""}
       ${task.status === "pending" ? `
         <textarea id="agentResponse${task.id}" name="agentResponse${task.id}" data-agent-response="${task.id}" aria-label="Codex JSON response for ${escapeHtml(task.issue_key || task.jira_issue_id)}" placeholder='{"confidence":0.7,"action":"ask_operator","reason":"...","requires_operator_approval":true}'></textarea>
-        <button type="button" data-submit-agent-response="${task.id}">Submit JSON</button>
+        <div class="inlineControls">
+          <button type="button" data-run-local-agent="${task.id}">Run Local Agent</button>
+          <button type="button" data-submit-agent-response="${task.id}">Submit JSON</button>
+        </div>
       ` : ""}
     </div>
   `).join("") || '<div class="empty">No agent tasks.</div>';
+  document.querySelectorAll("[data-run-local-agent]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      await api(`/api/automation/agent-tasks/${button.dataset.runLocalAgent}/run-local`, {
+        method: "POST",
+      });
+      await loadAutomation();
+    });
+  });
   document.querySelectorAll("[data-submit-agent-response]").forEach((button) => {
     button.addEventListener("click", async () => {
       const taskId = button.dataset.submitAgentResponse;
@@ -251,7 +262,8 @@ function renderAgentTasks(tasks) {
 
 async function createCodexTask() {
   if (!state.selectedIssueId) return;
-  await api(`/api/automation/agent-tasks/codex-classify/${state.selectedIssueId}`, { method: "POST" });
+  const task = await api(`/api/automation/agent-tasks/codex-classify/${state.selectedIssueId}`, { method: "POST" });
+  await api(`/api/automation/agent-tasks/${task.id}/run-local`, { method: "POST" });
   openDrawer();
 }
 
