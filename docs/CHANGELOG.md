@@ -1,0 +1,53 @@
+# Changelog
+
+## 2026-04-30
+
+- Created initial Jira Manager project structure.
+- Added local `uv` runtime policy.
+- Added Python CLI skeleton for Jira polling and SQLite persistence.
+- Added Hermes Markdown methodology and ticket rule system.
+- Configured local Jira token in `.env` without documenting the secret value.
+- Verified Jira polling through `Bearer` auth and saved the first issue snapshot.
+- Added `docs/ROADMAP.md` for intermediate project goals.
+- Added planned goals for an interactive terminal database viewer and agent-oriented structured logging.
+- Migrated issue identity from mutable `issue_key` to stable Jira `issue.id`.
+- Added `issue_keys` alias tracking for tickets moved between Jira projects.
+- Updated snapshots to store stable issue identity plus the observed visible key.
+- Migrated the existing local database and verified repeated polling does not create duplicates.
+- Added `refresh-known` to update all locally known issues by stable Jira id.
+- Added normalized snapshot fingerprints to avoid duplicate snapshots when raw Jira payload shape differs.
+- Verified existing tracked issues advanced from `Ожидание обработки` to `В очереди` as new snapshots, then repeated `refresh-known` produced no duplicates.
+- Added `rich` dependency for live console output.
+- Added root macOS launcher `Jira_manager.command` for double-click startup.
+- Added `jira-manager menu`, `collect-once`, and `collect-auto`.
+- Added live collector table showing the latest issue states while polling every configured interval.
+- Added `jira-manager move-issue` for explicit operator-requested Jira project moves through HTTP web-actions.
+- Made `move-issue` dry-run by default; live project movement requires `--confirm` and a fresh `JIRA_WEB_COOKIE` or `--web-cookie`.
+- Added Customer Request Type handling during project moves, with target-project fallback when Jira exposes the field.
+- Documented that Playwright is not required for project moves and Jira REST `PUT /issue` is not trusted for this operation.
+- Added tests for Jira move form parsing, Customer Request Type selection, and expired web-session diagnostics.
+- Added support for moving issues to project `FD` (`10901`) with `Консультация` as the first fallback Customer Request Type.
+- Verified a live CLI move from `HD` to `FD`; stable Jira id remained unchanged, status remained `Ожидание обработки`, and the local database preserved the alias chain.
+- Fixed `move-issue` console output so Rich prints request-type action labels such as `[set]` literally.
+- Verified a live CLI move back from `FD` to `HD`; stable Jira id remained unchanged, Customer Request Type stayed `Консультация`, and a new local snapshot was saved.
+- Added Jira availability tracking to `issues`: `active`, `not_found`, `forbidden`, and `refresh_failed`.
+- Added `issue_events` for technical refresh events that should not be stored as Jira state snapshots.
+- Updated `refresh-known` and collector refresh cycles to continue after Jira `404`, `403`, or transport errors.
+- Updated Rich collector table and CLI output to expose availability state.
+- Migrated the local database and verified one deleted known issue is now marked `not_found` without breaking refresh.
+- Added Playwright dependency and project-local Chromium installation for automated Jira web-cookie refresh.
+- Added `jira-manager login-web` to create or refresh Jira web cookies from `.env` credentials.
+- Added `web_session.py` for Playwright login, storage-state cookie extraction, and cookie validation.
+- Updated `move-issue` to use saved Playwright storage state by default and refresh cookies automatically once when the web session is expired.
+- Added `JIRA_WEB_*` environment settings to `.env.example` and gitignored `data/jira_web_state.json`.
+- Added `LOG` (`10702`) as a supported target project for `move-issue`.
+- Verified auto-login recovery by deleting `data/jira_web_state.json`, creating a test issue in `HD`, and moving it to `LOG` without passing manual cookies.
+- Hardened `move-issue` so Customer Request Type cannot remain empty or `Нет соответствия` after a move; it now verifies the field post-move and repairs it through the Jira edit form when needed.
+- Verified a test issue moved `LOG -> HD -> LOG` with Customer Request Type ending as `Консультация`.
+- Added configurable Customer Request Type rules in `config/request_type_rules.json`.
+- Added `request_type_rules.py` so `move-issue` chooses request type by explicit override, contextual keyword rule, then fallback.
+- Updated `move-issue` dry-run output to explain the request-type decision source and matched rule.
+- Added Jira project discovery through `/rest/api/2/project` and `jira-manager list-projects`.
+- Removed hardcoded target project ids from `move-issue`; target ids are now resolved from Jira by project key.
+- Added per-project issue type discovery through `/rest/api/2/project/{KEY}` and `jira-manager list-issue-types`.
+- Removed hardcoded issue type ids from `move-issue`; issue type ids are now resolved by name from the target project.

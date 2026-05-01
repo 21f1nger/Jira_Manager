@@ -1,0 +1,52 @@
+{
+  "fallbacks": {
+    "HD": "Консультация",
+    "LOG": "Консультация",
+    "SAUTO": "Форма заказа",
+    "FD": "Консультация"
+  },
+  "rules": [
+    {
+      "name": "log-wms",
+      "projects": ["LOG"],
+      "request_type": "WMS",
+      "priority": 10,
+      "keywords": ["wms", "вмс", "склад", "остат", "отбор", "размещ", "ячей", "универсальн"]
+    },
+    {
+      "name": "log-wtis-support",
+      "projects": ["LOG"],
+      "request_type": "WTIS (Поддержка логистики)",
+      "priority": 20,
+      "keywords": ["wtis", "втис", "перемещ", "отгруз", "возврат", "резерв", "логист"]
+    },
+    {
+      "name": "log-tms",
+      "projects": ["LOG"],
+      "request_type": "TMS",
+      "priority": 30,
+      "keywords": ["tms", "тмс", "рейс", "маршрут", "транспорт", "доставка"]
+    },
+    {
+      "name": "log-rms",
+      "projects": ["LOG"],
+      "request_type": "RMS",
+      "priority": 40,
+      "keywords": ["rms", "рмс", "розниц", "пвз", "самовывоз", "магазин"]
+    },
+    {
+      "name": "log-tds",
+      "projects": ["LOG"],
+      "request_type": "TDS",
+      "priority": 50,
+      "keywords": ["tds", "тдс", "печать", "документ", "накладн", "упд"]
+    },
+    {
+      "name": "log-scp",
+      "projects": ["LOG"],
+      "request_type": "SCP",
+      "priority": 60,
+      "keywords": ["scp", "сцп", "пуо", "курьер"]
+    }
+  ]
+}
