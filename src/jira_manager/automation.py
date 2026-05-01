@@ -32,9 +32,9 @@ STRATEGIES: tuple[AutomationStrategy, ...] = (
     ),
     AutomationStrategy(
         id="codex-classify-unknown",
-        name="Codex: классифицировать неизвестную заявку",
+        name="Локальный агент: классифицировать заявку",
         kind="codex_task",
-        description="Готовит структурированную задачу для консольного агента Codex и ожидает JSON-ответ по схеме.",
+        description="Готовит структурированную задачу и запускает безопасный локальный классификатор. Внешний LLM/Codex еще не подключен.",
         default_mode="dry_run",
     ),
 )

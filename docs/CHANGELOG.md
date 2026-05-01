@@ -64,3 +64,4 @@
 - Added a safe local Hermes classifier for web viewer agent tasks; `Ask Codex` now immediately shows a validated local response while keeping Jira writes disabled.
 - Clarified web viewer agent task display and marked stale pending tasks as `superseded` when a newer response exists for the same issue and strategy.
 - Local agent prompts, response reasons, and web viewer decision labels now use Russian operator-facing text.
+- Preserved expanded agent-task `Промпт`/`JSON` sections across live refreshes and clarified that the current web action runs a local classifier, not an external Codex/LLM request.

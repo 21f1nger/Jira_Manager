@@ -81,8 +81,11 @@ Current agent execution:
 - Older pending tasks for the same issue and strategy are marked `superseded` after a newer task is completed or failed.
 - Agent task cards show a human-readable decision summary first; raw JSON is available under `JSON`.
 - Operator-facing prompts, local classifier reasons, and decision labels are displayed in Russian.
+- Expanded `Промпт` and `JSON` blocks keep their open/closed state across live refreshes.
 - Manual JSON submission remains available for a future external Codex/LLM runner.
 - Neither path writes to Jira.
+
+Important: the current button uses a deterministic local classifier, not an external LLM call. A real Codex/LLM runner still needs a separate integration step.
 
 Current tables:
 

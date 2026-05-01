@@ -1,6 +1,7 @@
 const state = {
   issues: [],
   selectedIssueId: null,
+  openDetails: new Set(),
 };
 
 const els = {
@@ -226,6 +227,7 @@ function actionLabel(action) {
 function renderTaskResponse(task) {
   if (!task.response) return "";
   const response = task.response;
+  const jsonKey = `task-${task.id}-json`;
   return `
     <div class="agentResponse">
       <dl class="kv">
@@ -236,7 +238,7 @@ function renderTaskResponse(task) {
         <dt>Тип запроса</dt><dd>${escapeHtml(response.request_type)}</dd>
         <dt>Причина</dt><dd>${escapeHtml(response.reason)}</dd>
       </dl>
-      <details>
+      <details data-detail-key="${jsonKey}" ${state.openDetails.has(jsonKey) ? "open" : ""}>
         <summary>JSON</summary>
         <pre>${escapeHtml(JSON.stringify(response, null, 2))}</pre>
       </details>
@@ -248,7 +250,7 @@ function renderAgentTasks(tasks) {
   els.agentTasksList.innerHTML = tasks.map((task) => `
     <div class="listItem agentTask">
       <strong>${escapeHtml(task.issue_key || task.jira_issue_id)}</strong> · Task #${task.id} · ${escapeHtml(task.status)}<br>
-      <details>
+      <details data-detail-key="task-${task.id}-prompt" ${state.openDetails.has(`task-${task.id}-prompt`) ? "open" : ""}>
         <summary>Промпт</summary>
         <p>${escapeHtml(task.prompt)}</p>
       </details>
@@ -263,6 +265,15 @@ function renderAgentTasks(tasks) {
       ` : ""}
     </div>
   `).join("") || '<div class="empty">No agent tasks.</div>';
+  document.querySelectorAll("[data-detail-key]").forEach((details) => {
+    details.addEventListener("toggle", () => {
+      if (details.open) {
+        state.openDetails.add(details.dataset.detailKey);
+      } else {
+        state.openDetails.delete(details.dataset.detailKey);
+      }
+    });
+  });
   document.querySelectorAll("[data-run-local-agent]").forEach((button) => {
     button.addEventListener("click", async () => {
       await api(`/api/automation/agent-tasks/${button.dataset.runLocalAgent}/run-local`, {
