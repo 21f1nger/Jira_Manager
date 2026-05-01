@@ -148,6 +148,7 @@ async function selectIssue(jiraIssueId) {
 }
 
 function openDrawer() {
+  els.automationDrawer.removeAttribute("inert");
   els.automationDrawer.classList.add("open");
   els.drawerBackdrop.classList.add("open");
   els.automationDrawer.setAttribute("aria-hidden", "false");
@@ -158,6 +159,7 @@ function closeDrawer() {
   els.automationDrawer.classList.remove("open");
   els.drawerBackdrop.classList.remove("open");
   els.automationDrawer.setAttribute("aria-hidden", "true");
+  els.automationDrawer.setAttribute("inert", "");
 }
 
 async function loadAutomation() {

@@ -21,6 +21,7 @@ It is not a public web application. It is intended to run locally through:
 - Live updates: Server-Sent Events from `/api/stream`.
 - Database: existing SQLite file, initialized with the normal migrations.
 - Default safety: viewer reads Jira-derived data and writes only local automation metadata.
+- Accessibility baseline: native controls carry explicit accessible names, and the hidden automation drawer is inert until opened.
 
 ## Implemented API
 
@@ -120,4 +121,3 @@ Codex-facing tasks should request a strict JSON-only answer. The first classific
 ```
 
 The backend must validate the JSON before converting it into a proposed action. Invalid or partial responses must not trigger Jira writes.
-

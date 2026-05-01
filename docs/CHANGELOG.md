@@ -59,3 +59,4 @@
 - Added `automation.py` with registered safe strategies: duplicate-title proposals and Codex classification task creation.
 - Added `docs/WEB_VIEWER.md` for viewer architecture, automation safety boundary, and Codex JSON response contract.
 - Updated `AGENTS.md` read order for web viewer and automation workflow tasks.
+- Ran Chrome DevTools MCP analysis of the web viewer, then fixed accessibility findings: labeled filters, inert hidden automation drawer, and added page meta description.

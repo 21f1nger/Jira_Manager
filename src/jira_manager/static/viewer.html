@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Reactive Jira Manager viewer for local issue database monitoring and automation control.">
     <title>Jira Manager</title>
     <link rel="stylesheet" href="/static/viewer.css">
   </head>
@@ -23,10 +24,10 @@
         <div class="sectionHeader">
           <h2>Live Issues</h2>
           <div class="filters">
-            <input id="searchInput" type="search" placeholder="Search key or summary">
-            <select id="projectFilter"><option value="">All projects</option></select>
-            <select id="statusFilter"><option value="">All statuses</option></select>
-            <select id="availabilityFilter"><option value="">All availability</option></select>
+            <input id="searchInput" type="search" placeholder="Search key or summary" aria-label="Search key or summary">
+            <select id="projectFilter" aria-label="Project filter"><option value="">All projects</option></select>
+            <select id="statusFilter" aria-label="Status filter"><option value="">All statuses</option></select>
+            <select id="availabilityFilter" aria-label="Availability filter"><option value="">All availability</option></select>
           </div>
         </div>
         <div class="tableWrap">
@@ -55,7 +56,7 @@
       </aside>
     </main>
 
-    <aside id="automationDrawer" class="drawer" aria-hidden="true">
+    <aside id="automationDrawer" class="drawer" aria-hidden="true" inert>
       <div class="drawerHeader">
         <div>
           <h2>Automations</h2>
