@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from importlib.resources import files
+from pathlib import Path
 import asyncio
 import json
 from typing import Any
@@ -16,6 +17,7 @@ from jira_manager.automation import (
     list_agent_tasks,
     list_proposed_actions,
     list_strategy_states,
+    run_codex_agent_task,
     run_local_agent_task,
     set_strategy_enabled,
     submit_agent_task_response,
@@ -199,6 +201,18 @@ def create_app(config: Config) -> FastAPI:
         def run(conn):
             try:
                 return run_local_agent_task(conn, task_id=task_id)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail="Agent task not found") from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        return read_db(run)
+
+    @app.post("/api/automation/agent-tasks/{task_id}/run-codex")
+    def run_codex_agent(task_id: int) -> dict[str, Any]:
+        def run(conn):
+            try:
+                return run_codex_agent_task(conn, task_id=task_id, project_dir=Path.cwd())
             except KeyError as exc:
                 raise HTTPException(status_code=404, detail="Agent task not found") from exc
             except ValueError as exc:

@@ -59,6 +59,8 @@ It is not a public web application. It is intended to run locally through:
   Save a Codex JSON response, validate it against the classification contract, mark the task `completed` or `failed`, and create a local `proposed_actions` row for actionable responses.
 - `POST /api/automation/agent-tasks/{task_id}/run-local`
   Run the safe deterministic local Hermes classifier for a pending task and save the generated JSON response through the same validation path.
+- `POST /api/automation/agent-tasks/{task_id}/run-codex`
+  Run real Codex CLI through `codex exec` in read-only sandbox, read its strict JSON result from the configured output file, validate it, and save it through the same response path.
 
 ## Automation Model
 
@@ -75,17 +77,17 @@ Current strategy types:
 
 Current agent execution:
 
-- `Ask Codex` creates a task and immediately runs the local Hermes classifier.
+- `Ask Codex` creates a task and immediately runs real Codex CLI through the backend.
+- The backend uses `codex exec --sandbox read-only --output-schema ... --output-last-message ...` and ignores noisy CLI stdout/stderr when the output JSON file is valid.
+- Completed tasks show their runner source, currently `codex_cli` for real Codex and `local_classifier` for the fallback.
 - The local classifier returns `no_action` for closed or unavailable issues.
 - For active issues without a confident durable rule, it returns `ask_operator` and creates a local proposed action.
 - Older pending tasks for the same issue and strategy are marked `superseded` after a newer task is completed or failed.
 - Agent task cards show a human-readable decision summary first; raw JSON is available under `JSON`.
 - Operator-facing prompts, local classifier reasons, and decision labels are displayed in Russian.
 - Expanded `Промпт` and `JSON` blocks keep their open/closed state across live refreshes.
-- Manual JSON submission remains available for a future external Codex/LLM runner.
+- Manual JSON submission remains available for debugging and external handoff.
 - Neither path writes to Jira.
-
-Important: the current button uses a deterministic local classifier, not an external LLM call. A real Codex/LLM runner still needs a separate integration step.
 
 Current tables:
 
@@ -94,7 +96,7 @@ Current tables:
 - `proposed_actions`
   Machine-readable pending actions that can later be approved, rejected, or executed by trusted Python code.
 - `agent_tasks`
-  Tasks prepared for Codex, including prompt, expected JSON schema, response, and status.
+  Tasks prepared for Codex, including prompt, expected JSON schema, response, status, runner source, and errors.
 
 ## Safety Boundary
 
@@ -139,6 +141,7 @@ Codex-facing tasks should request a strict JSON-only answer. The first classific
 ```
 
 The backend must validate the JSON before converting it into a proposed action. Invalid or partial responses must not trigger Jira writes.
+The Codex CLI output schema is strict: every key in the schema is required by the schema, and intentionally empty fields must be returned as `null`.
 
 Validation behavior:
 

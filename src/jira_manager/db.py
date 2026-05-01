@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS agent_tasks (
     issue_key TEXT,
     strategy_id TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
+    runner TEXT,
     prompt TEXT NOT NULL,
     response_schema_json TEXT NOT NULL,
     response_json TEXT,
@@ -364,4 +365,5 @@ def init_db(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "issues", "current_availability", "TEXT NOT NULL DEFAULT 'active'")
     _ensure_column(conn, "issues", "availability_checked_at", "TEXT")
     _ensure_column(conn, "issues", "availability_error", "TEXT")
+    _ensure_column(conn, "agent_tasks", "runner", "TEXT")
     conn.commit()

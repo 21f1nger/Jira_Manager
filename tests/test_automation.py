@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import json
+import subprocess
+
 from jira_manager.automation import (
     create_codex_classification_task,
     create_duplicate_title_proposals,
     list_agent_tasks,
     list_proposed_actions,
     list_strategy_states,
+    run_codex_agent_task,
     run_local_agent_task,
     set_strategy_enabled,
     submit_agent_task_response,
@@ -74,6 +78,8 @@ def test_codex_classification_task_has_schema(tmp_path) -> None:
         assert task["response_schema"]["required"] == [
             "confidence",
             "action",
+            "target_project",
+            "request_type",
             "reason",
             "requires_operator_approval",
         ]
@@ -140,6 +146,7 @@ def test_local_agent_completes_closed_issue_without_action(tmp_path) -> None:
 
         assert result["task"]["status"] == "completed"
         assert result["task"]["response"]["action"] == "no_action"
+        assert result["task"]["runner"] == "local_classifier"
         assert result["proposed_action"] is None
         assert actions == []
 
@@ -155,7 +162,59 @@ def test_local_agent_asks_operator_for_unknown_active_issue(tmp_path) -> None:
 
         assert result["task"]["status"] == "completed"
         assert result["task"]["response"]["action"] == "ask_operator"
+        assert result["task"]["runner"] == "local_classifier"
         assert actions[0]["action_type"] == "ask_operator"
+
+
+def test_codex_runner_completes_task_from_output_file(tmp_path) -> None:
+    def fake_runner(prompt, project_dir, schema_path, output_path, timeout_seconds):
+        assert "Верни только JSON" in prompt
+        assert project_dir == tmp_path
+        assert json.loads(schema_path.read_text(encoding="utf-8"))["type"] == "object"
+        output_path.write_text(
+            json.dumps(
+                {
+                    "confidence": 0.78,
+                    "action": "ask_operator",
+                    "target_project": None,
+                    "request_type": None,
+                    "reason": "Нужен ответ оператора, потому что правило не найдено.",
+                    "requires_operator_approval": True,
+                },
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        return subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr="")
+
+    with connect(tmp_path / "db.sqlite3") as conn:
+        init_db(conn)
+        upsert_issue_snapshot(conn, _issue("1", "HD-1", "Unknown active issue"))
+        task = create_codex_classification_task(conn, jira_issue_id="1")
+
+        result = run_codex_agent_task(conn, task_id=task["id"], project_dir=tmp_path, runner=fake_runner)
+        actions = list_proposed_actions(conn)
+
+        assert result["task"]["status"] == "completed"
+        assert result["task"]["runner"] == "codex_cli"
+        assert result["task"]["response"]["reason"].startswith("Нужен ответ оператора")
+        assert actions[0]["source"] == "codex_cli"
+
+
+def test_codex_runner_failure_marks_task_failed(tmp_path) -> None:
+    def fake_runner(prompt, project_dir, schema_path, output_path, timeout_seconds):
+        return subprocess.CompletedProcess(args=[], returncode=42, stdout="", stderr="boom")
+
+    with connect(tmp_path / "db.sqlite3") as conn:
+        init_db(conn)
+        upsert_issue_snapshot(conn, _issue("1", "HD-1", "Unknown active issue"))
+        task = create_codex_classification_task(conn, jira_issue_id="1")
+
+        result = run_codex_agent_task(conn, task_id=task["id"], project_dir=tmp_path, runner=fake_runner)
+
+        assert result["task"]["status"] == "failed"
+        assert result["task"]["runner"] == "codex_cli"
+        assert "42" in result["task"]["error"]
 
 
 def test_newer_completed_task_supersedes_older_pending_task(tmp_path) -> None:

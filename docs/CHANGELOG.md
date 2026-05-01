@@ -65,3 +65,7 @@
 - Clarified web viewer agent task display and marked stale pending tasks as `superseded` when a newer response exists for the same issue and strategy.
 - Local agent prompts, response reasons, and web viewer decision labels now use Russian operator-facing text.
 - Preserved expanded agent-task `Промпт`/`JSON` sections across live refreshes and clarified that the current web action runs a local classifier, not an external Codex/LLM request.
+- Added real Codex CLI execution for web viewer agent tasks through `codex exec` in read-only sandbox with strict output-schema validation.
+- Added `agent_tasks.runner` so the UI distinguishes real `codex_cli` responses from `local_classifier` fallback responses.
+- Changed the web `Ask Codex` flow to run Codex by default while keeping local heuristic and manual JSON submission as fallback/debug paths.
+- Adjusted Codex classification output schema to the strict format required by Codex CLI structured output and verified a real `codex_cli` task completed in the viewer.

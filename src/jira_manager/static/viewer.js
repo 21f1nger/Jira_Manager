@@ -231,6 +231,7 @@ function renderTaskResponse(task) {
   return `
     <div class="agentResponse">
       <dl class="kv">
+        <dt>Источник</dt><dd>${escapeHtml(task.runner)}</dd>
         <dt>Решение</dt><dd>${escapeHtml(actionLabel(response.action))}</dd>
         <dt>Уверенность</dt><dd>${escapeHtml(response.confidence)}</dd>
         <dt>Согласование</dt><dd>${response.requires_operator_approval ? "требуется" : "не требуется"}</dd>
@@ -249,17 +250,19 @@ function renderTaskResponse(task) {
 function renderAgentTasks(tasks) {
   els.agentTasksList.innerHTML = tasks.map((task) => `
     <div class="listItem agentTask">
-      <strong>${escapeHtml(task.issue_key || task.jira_issue_id)}</strong> · Task #${task.id} · ${escapeHtml(task.status)}<br>
+      <strong>${escapeHtml(task.issue_key || task.jira_issue_id)}</strong> · Task #${task.id} · ${escapeHtml(task.status)}${task.runner ? ` · ${escapeHtml(task.runner)}` : ""}<br>
       <details data-detail-key="task-${task.id}-prompt" ${state.openDetails.has(`task-${task.id}-prompt`) ? "open" : ""}>
         <summary>Промпт</summary>
         <p>${escapeHtml(task.prompt)}</p>
       </details>
       ${renderTaskResponse(task)}
       ${task.error ? `<p class="errorText">${escapeHtml(task.error)}</p>` : ""}
-      ${task.status === "pending" ? `
+      ${task.status === "running" ? `<p>Codex анализирует заявку. Обновление появится после завершения команды.</p>` : ""}
+      ${task.status === "pending" || task.status === "failed" ? `
         <textarea id="agentResponse${task.id}" name="agentResponse${task.id}" data-agent-response="${task.id}" aria-label="Codex JSON response for ${escapeHtml(task.issue_key || task.jira_issue_id)}" placeholder='{"confidence":0.7,"action":"ask_operator","reason":"...","requires_operator_approval":true}'></textarea>
         <div class="inlineControls">
-          <button type="button" data-run-local-agent="${task.id}">Запустить локального агента</button>
+          <button type="button" data-run-codex-agent="${task.id}">Запросить Codex</button>
+          <button type="button" data-run-local-agent="${task.id}">Локальная эвристика</button>
           <button type="button" data-submit-agent-response="${task.id}">Отправить JSON</button>
         </div>
       ` : ""}
@@ -280,6 +283,19 @@ function renderAgentTasks(tasks) {
         method: "POST",
       });
       await loadAutomation();
+    });
+  });
+  document.querySelectorAll("[data-run-codex-agent]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = "Codex думает...";
+      try {
+        await api(`/api/automation/agent-tasks/${button.dataset.runCodexAgent}/run-codex`, {
+          method: "POST",
+        });
+      } finally {
+        await loadAutomation();
+      }
     });
   });
   document.querySelectorAll("[data-submit-agent-response]").forEach((button) => {
@@ -306,9 +322,16 @@ function renderAgentTasks(tasks) {
 
 async function createCodexTask() {
   if (!state.selectedIssueId) return;
-  const task = await api(`/api/automation/agent-tasks/codex-classify/${state.selectedIssueId}`, { method: "POST" });
-  await api(`/api/automation/agent-tasks/${task.id}/run-local`, { method: "POST" });
-  openDrawer();
+  els.codexTaskButton.disabled = true;
+  els.codexTaskButton.textContent = "Codex думает...";
+  try {
+    const task = await api(`/api/automation/agent-tasks/codex-classify/${state.selectedIssueId}`, { method: "POST" });
+    await api(`/api/automation/agent-tasks/${task.id}/run-codex`, { method: "POST" });
+  } finally {
+    els.codexTaskButton.disabled = false;
+    els.codexTaskButton.textContent = "Запросить Codex";
+    openDrawer();
+  }
 }
 
 async function refreshAll() {

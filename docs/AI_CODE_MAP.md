@@ -119,10 +119,12 @@
    - exposes local automation APIs for strategy state, proposed actions, and Codex tasks
 7. Browser renders the live table and automation drawer.
 8. `Ask Codex` creates an `agent_tasks` row for the selected issue.
-9. `automation.run_local_agent_task` immediately classifies the task with safe local rules.
-10. A Codex JSON response can still be submitted back through the drawer or API.
-11. `automation.submit_agent_task_response` validates the response and creates a local `proposed_actions` row for actionable responses.
-12. Automation drawer writes only local automation metadata, not Jira.
+9. `automation.run_codex_agent_task` runs `codex exec` in read-only sandbox and asks it for strict JSON.
+10. The Codex output is read from a temp output file, validated, and stored with `runner = codex_cli`.
+11. `automation.run_local_agent_task` remains available as a manual fallback and stores `runner = local_classifier`.
+12. A Codex JSON response can still be submitted manually through the drawer or API.
+13. `automation.submit_agent_task_response` validates the response and creates a local `proposed_actions` row for actionable responses.
+14. Automation drawer writes only local automation metadata, not Jira.
 
 ## Module Index
 
@@ -139,7 +141,7 @@
 - `src/jira_manager/collector_ui.py`
   Rich-based collection cycle, live table, and menu helpers.
 - `src/jira_manager/automation.py`
-  Registered automation strategies, local proposed actions, local Codex task creation, safe local task classification, and validated agent-response ingestion.
+  Registered automation strategies, local proposed actions, Codex task creation, Codex CLI execution, safe local task fallback, and validated agent-response ingestion.
 - `src/jira_manager/move_issue.py`
   HTTP-only Jira project move workflow, move form parsing, Customer Request Type handling, and REST verification.
   Target project ids and issue type ids are resolved dynamically from Jira project metadata.
@@ -183,4 +185,4 @@
 - `proposed_actions`
   Local pending actions created by strategies or future validated agent responses.
 - `agent_tasks`
-  Local Codex task prompts, schemas, responses, statuses, and errors.
+  Local Codex task prompts, schemas, responses, statuses, runner source, and errors.

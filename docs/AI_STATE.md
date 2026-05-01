@@ -39,9 +39,12 @@
 - Web viewer live table reads SQLite through `/api/issues` and refreshes through SSE `/api/stream`.
 - Web viewer automation drawer can enable registered strategies, create local proposed actions, and create local Codex tasks; it does not write to Jira.
 - Web viewer can now accept a strict JSON response for a Codex agent task, validate it, mark the task completed or failed, and create a local proposed action for actionable responses.
-- `Ask Codex` now immediately runs a safe local Hermes classifier for the created task, so the drawer shows a response without manual JSON entry. The local classifier only writes task/proposed-action metadata.
+- `Ask Codex` now creates an agent task and runs real `codex exec` in read-only sandbox through the backend. The command writes structured JSON to a temp output file and the backend validates it before storing the response.
+- Agent tasks now store `runner`, so the viewer can distinguish `codex_cli` responses from `local_classifier` fallback responses.
+- The safe local Hermes classifier remains available from the drawer as a fallback button and only writes task/proposed-action metadata.
+- Latest real Codex verification: `BUH-801636` created Task #16, completed with `runner = codex_cli`, `confidence = 0.86`, and a Russian `ask_operator` reason.
 - Older unanswered agent tasks for the same issue and strategy are marked `superseded` once a newer task has a completed or failed response, reducing UI confusion.
-- The web viewer labels this as a local agent/classifier because no external Codex/LLM runner is wired into the backend yet.
+- The web viewer labels Codex CLI and local fallback responses separately; Jira-writing execution is still not wired into the web UI.
 - Web viewer architecture and safety boundary are documented in `docs/WEB_VIEWER.md`.
 - Latest auto-login/request-type test: saved Jira web storage state was deleted, `move-issue` refreshed cookies through Playwright automatically, and a test issue moved between `HD` and `LOG` with Customer Request Type ending as `Консультация`.
 - Live move tests confirmed that one stable Jira issue id keeps one local history across moves between projects; older concrete test issues may be deleted and must not be treated as live references.

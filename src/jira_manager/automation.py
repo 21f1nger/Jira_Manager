@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
 import json
+from pathlib import Path
 import sqlite3
+import subprocess
+import tempfile
+from typing import Any, Callable, Literal
 
 from jira_manager.repository import utc_now
 
@@ -32,9 +35,9 @@ STRATEGIES: tuple[AutomationStrategy, ...] = (
     ),
     AutomationStrategy(
         id="codex-classify-unknown",
-        name="Локальный агент: классифицировать заявку",
+        name="Codex: классифицировать заявку",
         kind="codex_task",
-        description="Готовит структурированную задачу и запускает безопасный локальный классификатор. Внешний LLM/Codex еще не подключен.",
+        description="Готовит структурированную задачу и запускает реальный Codex CLI. Локальная эвристика доступна как fallback.",
         default_mode="dry_run",
     ),
 )
@@ -42,7 +45,15 @@ STRATEGIES: tuple[AutomationStrategy, ...] = (
 
 CODEX_CLASSIFICATION_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "required": ["confidence", "action", "reason", "requires_operator_approval"],
+    "additionalProperties": False,
+    "required": [
+        "confidence",
+        "action",
+        "target_project",
+        "request_type",
+        "reason",
+        "requires_operator_approval",
+    ],
     "properties": {
         "confidence": {"type": "number", "minimum": 0, "maximum": 1},
         "action": {
@@ -55,6 +66,9 @@ CODEX_CLASSIFICATION_SCHEMA: dict[str, Any] = {
         "requires_operator_approval": {"type": "boolean"},
     },
 }
+
+
+CodexRunner = Callable[[str, Path, Path, Path, int], subprocess.CompletedProcess[str]]
 
 
 def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
@@ -167,11 +181,12 @@ def _insert_proposed_action(
         WHERE jira_issue_id = ?
           AND strategy_id = ?
           AND action_type = ?
+          AND source = ?
           AND status = 'pending'
         ORDER BY id DESC
         LIMIT 1
         """,
-        (jira_issue_id, strategy_id, action_type),
+        (jira_issue_id, strategy_id, action_type, source),
     ).fetchone()
     if existing is not None:
         return get_proposed_action(conn, int(existing["id"]))
@@ -244,7 +259,7 @@ def list_agent_tasks(conn: sqlite3.Connection, *, limit: int = 50) -> list[dict[
     supersede_stale_pending_agent_tasks(conn)
     rows = conn.execute(
         """
-        SELECT id, jira_issue_id, issue_key, strategy_id, status, prompt,
+        SELECT id, jira_issue_id, issue_key, strategy_id, status, runner, prompt,
                response_schema_json, response_json, created_at, updated_at, error
         FROM agent_tasks
         ORDER BY created_at DESC, id DESC
@@ -265,7 +280,7 @@ def list_agent_tasks(conn: sqlite3.Connection, *, limit: int = 50) -> list[dict[
 def get_agent_task(conn: sqlite3.Connection, task_id: int) -> dict[str, Any]:
     row = conn.execute(
         """
-        SELECT id, jira_issue_id, issue_key, strategy_id, status, prompt,
+        SELECT id, jira_issue_id, issue_key, strategy_id, status, runner, prompt,
                response_schema_json, response_json, created_at, updated_at, error
         FROM agent_tasks
         WHERE id = ?
@@ -284,7 +299,7 @@ def get_agent_task(conn: sqlite3.Connection, task_id: int) -> dict[str, Any]:
 def list_pending_agent_tasks(conn: sqlite3.Connection, *, limit: int = 20) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
-        SELECT id, jira_issue_id, issue_key, strategy_id, status, prompt,
+        SELECT id, jira_issue_id, issue_key, strategy_id, status, runner, prompt,
                response_schema_json, response_json, created_at, updated_at, error
         FROM agent_tasks
         WHERE status = 'pending'
@@ -371,10 +386,10 @@ def create_codex_classification_task(conn: sqlite3.Connection, *, jira_issue_id:
     cursor = conn.execute(
         """
         INSERT INTO agent_tasks (
-            jira_issue_id, issue_key, strategy_id, status, prompt,
+            jira_issue_id, issue_key, strategy_id, status, runner, prompt,
             response_schema_json, response_json, created_at, updated_at, error
         )
-        VALUES (?, ?, 'codex-classify-unknown', 'pending', ?, ?, NULL, ?, ?, NULL)
+        VALUES (?, ?, 'codex-classify-unknown', 'pending', NULL, ?, ?, NULL, ?, ?, NULL)
         """,
         (
             row["jira_issue_id"],
@@ -463,6 +478,7 @@ def submit_agent_task_response(
     *,
     task_id: int,
     response: dict[str, Any],
+    runner: str | None = None,
 ) -> dict[str, Any]:
     task = get_agent_task(conn, task_id)
     if task["strategy_id"] != "codex-classify-unknown":
@@ -475,10 +491,10 @@ def submit_agent_task_response(
         conn.execute(
             """
             UPDATE agent_tasks
-            SET status = 'failed', response_json = ?, updated_at = ?, error = ?
+            SET status = 'failed', runner = COALESCE(?, runner), response_json = ?, updated_at = ?, error = ?
             WHERE id = ?
             """,
-            (json.dumps(response, ensure_ascii=False, sort_keys=True), now, str(exc), task_id),
+            (runner, json.dumps(response, ensure_ascii=False, sort_keys=True), now, str(exc), task_id),
         )
         conn.commit()
         raise
@@ -489,7 +505,7 @@ def submit_agent_task_response(
             conn,
             jira_issue_id=task["jira_issue_id"],
             issue_key=task["issue_key"],
-            source="codex_agent",
+            source=runner or "codex_agent",
             strategy_id=task["strategy_id"],
             action_type=normalized["action"],
             confidence=normalized["confidence"],
@@ -499,10 +515,10 @@ def submit_agent_task_response(
     conn.execute(
         """
         UPDATE agent_tasks
-        SET status = 'completed', response_json = ?, updated_at = ?, error = NULL
+        SET status = 'completed', runner = COALESCE(?, runner), response_json = ?, updated_at = ?, error = NULL
         WHERE id = ?
         """,
-        (json.dumps(normalized, ensure_ascii=False, sort_keys=True), now, task_id),
+        (runner, json.dumps(normalized, ensure_ascii=False, sort_keys=True), now, task_id),
     )
     conn.commit()
     return {
@@ -536,7 +552,7 @@ def run_local_agent_task(conn: sqlite3.Connection, *, task_id: int) -> dict[str,
             "reason": "В локальной базе не найдена заявка для этой задачи агента.",
             "requires_operator_approval": True,
         }
-        return submit_agent_task_response(conn, task_id=task_id, response=response)
+        return submit_agent_task_response(conn, task_id=task_id, response=response, runner="local_classifier")
 
     status = (issue["current_status"] or "").lower()
     availability = issue["current_availability"] or "active"
@@ -570,4 +586,193 @@ def run_local_agent_task(conn: sqlite3.Connection, *, task_id: int) -> dict[str,
             ),
             "requires_operator_approval": True,
         }
-    return submit_agent_task_response(conn, task_id=task_id, response=response)
+    return submit_agent_task_response(conn, task_id=task_id, response=response, runner="local_classifier")
+
+
+def _default_codex_runner(
+    prompt: str,
+    project_dir: Path,
+    schema_path: Path,
+    output_path: Path,
+    timeout_seconds: int,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [
+            "codex",
+            "exec",
+            "--cd",
+            str(project_dir),
+            "--sandbox",
+            "read-only",
+            "--output-schema",
+            str(schema_path),
+            "--output-last-message",
+            str(output_path),
+            prompt,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=timeout_seconds,
+        check=False,
+    )
+
+
+def _codex_cli_error(completed: subprocess.CompletedProcess[str]) -> str:
+    detail = (completed.stderr or completed.stdout or "").strip()
+    if not detail:
+        return f"Codex CLI exited with code {completed.returncode}."
+    lines = [line.strip() for line in detail.splitlines() if line.strip()]
+    important = [
+        line
+        for line in lines
+        if "invalid_json_schema" in line
+        or "invalid_request_error" in line
+        or line.startswith("ERROR:")
+        or line.startswith("error:")
+    ]
+    selected = "\n".join(important[-4:] or lines[-8:])
+    if len(selected) > 1200:
+        selected = selected[-1200:]
+    return f"Codex CLI exited with code {completed.returncode}. {selected}"
+
+
+def _codex_prompt(task: dict[str, Any]) -> str:
+    return f"""
+Ты реальный Codex-агент проекта Jira Manager.
+
+Работай только в режиме анализа. Не меняй файлы, не запускай Jira-записи и не выполняй действий во внешних системах.
+Ознакомься с локальной методологией проекта, если она доступна:
+- AGENTS.md
+- docs/AI_STATE.md
+- docs/AI_CODE_MAP.md
+- docs/DECISIONS.md
+- docs/WEB_VIEWER.md
+- docs/agent/HERMES_METHOD.md
+- docs/agent/TICKET_RULES.md
+
+Задача:
+{task["prompt"]}
+
+Правила ответа:
+- Верни только JSON по переданной output schema.
+- Все человекочитаемые поля, включая reason, пиши на русском языке.
+- Если нет устойчивого правила или уверенность ниже 0.7, выбирай action="ask_operator".
+- Не придумывай Jira-проект или тип запроса без опоры на правила и контекст.
+""".strip()
+
+
+def _mark_agent_task_running(conn: sqlite3.Connection, *, task_id: int, runner: str) -> None:
+    now = utc_now()
+    conn.execute(
+        """
+        UPDATE agent_tasks
+        SET status = 'running', runner = ?, updated_at = ?, error = NULL
+        WHERE id = ?
+        """,
+        (runner, now, task_id),
+    )
+    conn.commit()
+
+
+def _mark_agent_task_failed(
+    conn: sqlite3.Connection,
+    *,
+    task_id: int,
+    runner: str,
+    error: str,
+    response: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    now = utc_now()
+    conn.execute(
+        """
+        UPDATE agent_tasks
+        SET status = 'failed', runner = ?, response_json = ?, updated_at = ?, error = ?
+        WHERE id = ?
+        """,
+        (
+            runner,
+            json.dumps(response, ensure_ascii=False, sort_keys=True) if response is not None else None,
+            now,
+            error,
+            task_id,
+        ),
+    )
+    conn.commit()
+    return {"task": get_agent_task(conn, task_id), "proposed_action": None}
+
+
+def run_codex_agent_task(
+    conn: sqlite3.Connection,
+    *,
+    task_id: int,
+    project_dir: Path,
+    timeout_seconds: int = 180,
+    runner: CodexRunner | None = None,
+) -> dict[str, Any]:
+    task = get_agent_task(conn, task_id)
+    if task["status"] not in {"pending", "failed"}:
+        return {"task": task, "proposed_action": None}
+    if task["strategy_id"] != "codex-classify-unknown":
+        raise ValueError(f"Unsupported agent task strategy: {task['strategy_id']}")
+
+    runner_name = "codex_cli"
+    _mark_agent_task_running(conn, task_id=task_id, runner=runner_name)
+    codex_runner = runner or _default_codex_runner
+    prompt = _codex_prompt(task)
+    try:
+        with tempfile.TemporaryDirectory(prefix="jira-manager-codex-") as temp_dir_name:
+            temp_dir = Path(temp_dir_name)
+            schema_path = temp_dir / "classification.schema.json"
+            output_path = temp_dir / "classification.response.json"
+            schema_path.write_text(
+                json.dumps(CODEX_CLASSIFICATION_SCHEMA, ensure_ascii=False, sort_keys=True),
+                encoding="utf-8",
+            )
+            completed = codex_runner(
+                prompt,
+                project_dir,
+                schema_path,
+                output_path,
+                timeout_seconds,
+            )
+            if completed.returncode != 0:
+                return _mark_agent_task_failed(
+                    conn,
+                    task_id=task_id,
+                    runner=runner_name,
+                    error=_codex_cli_error(completed),
+                )
+            if not output_path.exists():
+                return _mark_agent_task_failed(
+                    conn,
+                    task_id=task_id,
+                    runner=runner_name,
+                    error="Codex CLI did not write an output JSON file.",
+                )
+            try:
+                response = json.loads(output_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                return _mark_agent_task_failed(
+                    conn,
+                    task_id=task_id,
+                    runner=runner_name,
+                    error=f"Codex CLI output was not valid JSON: {exc}",
+                )
+    except subprocess.TimeoutExpired:
+        return _mark_agent_task_failed(
+            conn,
+            task_id=task_id,
+            runner=runner_name,
+            error=f"Codex CLI timed out after {timeout_seconds} seconds.",
+        )
+
+    try:
+        return submit_agent_task_response(conn, task_id=task_id, response=response, runner=runner_name)
+    except ValueError as exc:
+        return _mark_agent_task_failed(
+            conn,
+            task_id=task_id,
+            runner=runner_name,
+            error=str(exc),
+            response=response if isinstance(response, dict) else {"raw_response": response},
+        )
