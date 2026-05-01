@@ -80,6 +80,7 @@ Current agent execution:
 - For active issues without a confident durable rule, it returns `ask_operator` and creates a local proposed action.
 - Older pending tasks for the same issue and strategy are marked `superseded` after a newer task is completed or failed.
 - Agent task cards show a human-readable decision summary first; raw JSON is available under `JSON`.
+- Operator-facing prompts, local classifier reasons, and decision labels are displayed in Russian.
 - Manual JSON submission remains available for a future external Codex/LLM runner.
 - Neither path writes to Jira.
 

@@ -229,12 +229,12 @@ function renderTaskResponse(task) {
   return `
     <div class="agentResponse">
       <dl class="kv">
-        <dt>Decision</dt><dd>${escapeHtml(actionLabel(response.action))}</dd>
-        <dt>Confidence</dt><dd>${escapeHtml(response.confidence)}</dd>
-        <dt>Approval</dt><dd>${response.requires_operator_approval ? "required" : "not required"}</dd>
-        <dt>Target</dt><dd>${escapeHtml(response.target_project)}</dd>
-        <dt>Request Type</dt><dd>${escapeHtml(response.request_type)}</dd>
-        <dt>Reason</dt><dd>${escapeHtml(response.reason)}</dd>
+        <dt>Решение</dt><dd>${escapeHtml(actionLabel(response.action))}</dd>
+        <dt>Уверенность</dt><dd>${escapeHtml(response.confidence)}</dd>
+        <dt>Согласование</dt><dd>${response.requires_operator_approval ? "требуется" : "не требуется"}</dd>
+        <dt>Цель</dt><dd>${escapeHtml(response.target_project)}</dd>
+        <dt>Тип запроса</dt><dd>${escapeHtml(response.request_type)}</dd>
+        <dt>Причина</dt><dd>${escapeHtml(response.reason)}</dd>
       </dl>
       <details>
         <summary>JSON</summary>
@@ -249,7 +249,7 @@ function renderAgentTasks(tasks) {
     <div class="listItem agentTask">
       <strong>${escapeHtml(task.issue_key || task.jira_issue_id)}</strong> · Task #${task.id} · ${escapeHtml(task.status)}<br>
       <details>
-        <summary>Prompt</summary>
+        <summary>Промпт</summary>
         <p>${escapeHtml(task.prompt)}</p>
       </details>
       ${renderTaskResponse(task)}
@@ -257,8 +257,8 @@ function renderAgentTasks(tasks) {
       ${task.status === "pending" ? `
         <textarea id="agentResponse${task.id}" name="agentResponse${task.id}" data-agent-response="${task.id}" aria-label="Codex JSON response for ${escapeHtml(task.issue_key || task.jira_issue_id)}" placeholder='{"confidence":0.7,"action":"ask_operator","reason":"...","requires_operator_approval":true}'></textarea>
         <div class="inlineControls">
-          <button type="button" data-run-local-agent="${task.id}">Run Local Agent</button>
-          <button type="button" data-submit-agent-response="${task.id}">Submit JSON</button>
+          <button type="button" data-run-local-agent="${task.id}">Запустить локального агента</button>
+          <button type="button" data-submit-agent-response="${task.id}">Отправить JSON</button>
         </div>
       ` : ""}
     </div>

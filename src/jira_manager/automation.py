@@ -360,12 +360,12 @@ def create_codex_classification_task(conn: sqlite3.Connection, *, jira_issue_id:
     if row is None:
         raise KeyError(jira_issue_id)
     prompt = (
-        "Analyze this Jira issue using the project methodology. "
-        "Return only JSON matching the provided schema. "
-        f"Issue key: {row['current_issue_key']}. "
-        f"Project: {row['current_project_key']}. "
-        f"Status: {row['current_status']}. "
-        f"Summary: {row['current_summary']}."
+        "Проанализируй эту заявку Jira по методологии проекта. "
+        "Верни только JSON, который соответствует заданной схеме. "
+        f"Ключ заявки: {row['current_issue_key']}. "
+        f"Проект: {row['current_project_key']}. "
+        f"Статус: {row['current_status']}. "
+        f"Тема: {row['current_summary']}."
     )
     now = utc_now()
     cursor = conn.execute(
@@ -533,7 +533,7 @@ def run_local_agent_task(conn: sqlite3.Connection, *, task_id: int) -> dict[str,
             "action": "ask_operator",
             "target_project": None,
             "request_type": None,
-            "reason": "Local issue row was not found for this agent task.",
+            "reason": "В локальной базе не найдена заявка для этой задачи агента.",
             "requires_operator_approval": True,
         }
         return submit_agent_task_response(conn, task_id=task_id, response=response)
@@ -546,7 +546,7 @@ def run_local_agent_task(conn: sqlite3.Connection, *, task_id: int) -> dict[str,
             "action": "no_action",
             "target_project": None,
             "request_type": None,
-            "reason": f"Issue is not currently active in Jira availability tracking: {availability}.",
+            "reason": f"Заявка сейчас не считается активной по локальному трекингу доступности Jira: {availability}.",
             "requires_operator_approval": False,
         }
     elif "закры" in status:
@@ -555,7 +555,7 @@ def run_local_agent_task(conn: sqlite3.Connection, *, task_id: int) -> dict[str,
             "action": "no_action",
             "target_project": None,
             "request_type": None,
-            "reason": "Issue is already closed; local agent does not propose Jira changes.",
+            "reason": "Заявка уже закрыта, поэтому локальный агент не предлагает действий в Jira.",
             "requires_operator_approval": False,
         }
     else:
@@ -565,8 +565,8 @@ def run_local_agent_task(conn: sqlite3.Connection, *, task_id: int) -> dict[str,
             "target_project": None,
             "request_type": None,
             "reason": (
-                "No active durable ticket-handling rule confidently matches this issue. "
-                "Ask the operator what to do, then convert repeated guidance into a rule."
+                "Для этой заявки нет активного устойчивого правила обработки с достаточной уверенностью. "
+                "Нужно спросить оператора, что делать дальше, а повторяющиеся ответы затем оформить в правило."
             ),
             "requires_operator_approval": True,
         }
