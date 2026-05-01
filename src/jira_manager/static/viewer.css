@@ -332,6 +332,28 @@ tr.selected {
   margin-top: 6px;
 }
 
+.agentTask details {
+  margin-top: 8px;
+}
+
+.agentTask summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.agentResponse {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fbfcfd;
+}
+
+.agentResponse .kv {
+  grid-template-columns: 92px minmax(0, 1fr);
+}
+
 .agentTask textarea {
   display: block;
   width: 100%;

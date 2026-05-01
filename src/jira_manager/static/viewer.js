@@ -214,12 +214,45 @@ function renderActions(actions) {
   `).join("") || '<div class="empty">No proposed actions.</div>';
 }
 
+function actionLabel(action) {
+  return {
+    no_action: "Не требуется действие",
+    ask_operator: "Спросить оператора",
+    move_issue: "Предложить перенос",
+    set_request_type: "Предложить тип запроса",
+  }[action] || action || "-";
+}
+
+function renderTaskResponse(task) {
+  if (!task.response) return "";
+  const response = task.response;
+  return `
+    <div class="agentResponse">
+      <dl class="kv">
+        <dt>Decision</dt><dd>${escapeHtml(actionLabel(response.action))}</dd>
+        <dt>Confidence</dt><dd>${escapeHtml(response.confidence)}</dd>
+        <dt>Approval</dt><dd>${response.requires_operator_approval ? "required" : "not required"}</dd>
+        <dt>Target</dt><dd>${escapeHtml(response.target_project)}</dd>
+        <dt>Request Type</dt><dd>${escapeHtml(response.request_type)}</dd>
+        <dt>Reason</dt><dd>${escapeHtml(response.reason)}</dd>
+      </dl>
+      <details>
+        <summary>JSON</summary>
+        <pre>${escapeHtml(JSON.stringify(response, null, 2))}</pre>
+      </details>
+    </div>
+  `;
+}
+
 function renderAgentTasks(tasks) {
   els.agentTasksList.innerHTML = tasks.map((task) => `
     <div class="listItem agentTask">
-      <strong>${escapeHtml(task.issue_key || task.jira_issue_id)}</strong> · ${escapeHtml(task.strategy_id)} · ${escapeHtml(task.status)}<br>
-      <p>${escapeHtml(task.prompt)}</p>
-      ${task.response ? `<pre>${escapeHtml(JSON.stringify(task.response, null, 2))}</pre>` : ""}
+      <strong>${escapeHtml(task.issue_key || task.jira_issue_id)}</strong> · Task #${task.id} · ${escapeHtml(task.status)}<br>
+      <details>
+        <summary>Prompt</summary>
+        <p>${escapeHtml(task.prompt)}</p>
+      </details>
+      ${renderTaskResponse(task)}
       ${task.error ? `<p class="errorText">${escapeHtml(task.error)}</p>` : ""}
       ${task.status === "pending" ? `
         <textarea id="agentResponse${task.id}" name="agentResponse${task.id}" data-agent-response="${task.id}" aria-label="Codex JSON response for ${escapeHtml(task.issue_key || task.jira_issue_id)}" placeholder='{"confidence":0.7,"action":"ask_operator","reason":"...","requires_operator_approval":true}'></textarea>

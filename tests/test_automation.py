@@ -9,6 +9,7 @@ from jira_manager.automation import (
     run_local_agent_task,
     set_strategy_enabled,
     submit_agent_task_response,
+    supersede_stale_pending_agent_tasks,
 )
 from jira_manager.db import connect, init_db
 from jira_manager.repository import upsert_issue_snapshot
@@ -155,3 +156,19 @@ def test_local_agent_asks_operator_for_unknown_active_issue(tmp_path) -> None:
         assert result["task"]["status"] == "completed"
         assert result["task"]["response"]["action"] == "ask_operator"
         assert actions[0]["action_type"] == "ask_operator"
+
+
+def test_newer_completed_task_supersedes_older_pending_task(tmp_path) -> None:
+    with connect(tmp_path / "db.sqlite3") as conn:
+        init_db(conn)
+        upsert_issue_snapshot(conn, _issue("1", "HD-1", "Unknown active issue"))
+        old_task = create_codex_classification_task(conn, jira_issue_id="1")
+        new_task = create_codex_classification_task(conn, jira_issue_id="1")
+        run_local_agent_task(conn, task_id=new_task["id"])
+
+        changed = supersede_stale_pending_agent_tasks(conn)
+        tasks = {task["id"]: task for task in list_agent_tasks(conn)}
+
+        assert changed == 1
+        assert tasks[old_task["id"]]["status"] == "superseded"
+        assert tasks[new_task["id"]]["status"] == "completed"

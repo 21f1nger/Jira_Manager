@@ -241,6 +241,7 @@ def list_proposed_actions(conn: sqlite3.Connection, *, limit: int = 50) -> list[
 
 
 def list_agent_tasks(conn: sqlite3.Connection, *, limit: int = 50) -> list[dict[str, Any]]:
+    supersede_stale_pending_agent_tasks(conn)
     rows = conn.execute(
         """
         SELECT id, jira_issue_id, issue_key, strategy_id, status, prompt,
@@ -346,6 +347,7 @@ def create_duplicate_title_proposals(conn: sqlite3.Connection, *, limit: int = 2
 
 
 def create_codex_classification_task(conn: sqlite3.Connection, *, jira_issue_id: str) -> dict[str, Any]:
+    supersede_stale_pending_agent_tasks(conn, jira_issue_id=jira_issue_id)
     row = conn.execute(
         """
         SELECT jira_issue_id, current_issue_key, current_project_key, current_status,
@@ -385,6 +387,37 @@ def create_codex_classification_task(conn: sqlite3.Connection, *, jira_issue_id:
     )
     conn.commit()
     return next(task for task in list_agent_tasks(conn, limit=1) if task["id"] == cursor.lastrowid)
+
+
+def supersede_stale_pending_agent_tasks(
+    conn: sqlite3.Connection,
+    *,
+    jira_issue_id: str | None = None,
+) -> int:
+    now = utc_now()
+    issue_filter = "AND pending.jira_issue_id = ?" if jira_issue_id is not None else ""
+    params: tuple[Any, ...] = (now, jira_issue_id) if jira_issue_id is not None else (now,)
+    cursor = conn.execute(
+        f"""
+        UPDATE agent_tasks AS pending
+        SET status = 'superseded',
+            updated_at = ?,
+            error = 'Superseded by a newer completed or failed task for the same issue and strategy.'
+        WHERE pending.status = 'pending'
+          {issue_filter}
+          AND EXISTS (
+              SELECT 1
+              FROM agent_tasks AS newer
+              WHERE newer.jira_issue_id = pending.jira_issue_id
+                AND newer.strategy_id = pending.strategy_id
+                AND newer.status IN ('completed', 'failed')
+                AND newer.id > pending.id
+          )
+        """,
+        params,
+    )
+    conn.commit()
+    return cursor.rowcount
 
 
 def _validate_codex_classification_response(response: dict[str, Any]) -> dict[str, Any]:

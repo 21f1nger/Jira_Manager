@@ -40,6 +40,7 @@
 - Web viewer automation drawer can enable registered strategies, create local proposed actions, and create local Codex tasks; it does not write to Jira.
 - Web viewer can now accept a strict JSON response for a Codex agent task, validate it, mark the task completed or failed, and create a local proposed action for actionable responses.
 - `Ask Codex` now immediately runs a safe local Hermes classifier for the created task, so the drawer shows a response without manual JSON entry. The local classifier only writes task/proposed-action metadata.
+- Older unanswered agent tasks for the same issue and strategy are marked `superseded` once a newer task has a completed or failed response, reducing UI confusion.
 - Web viewer architecture and safety boundary are documented in `docs/WEB_VIEWER.md`.
 - Latest auto-login/request-type test: saved Jira web storage state was deleted, `move-issue` refreshed cookies through Playwright automatically, and a test issue moved between `HD` and `LOG` with Customer Request Type ending as `Консультация`.
 - Live move tests confirmed that one stable Jira issue id keeps one local history across moves between projects; older concrete test issues may be deleted and must not be treated as live references.

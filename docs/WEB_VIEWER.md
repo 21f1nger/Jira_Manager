@@ -78,6 +78,8 @@ Current agent execution:
 - `Ask Codex` creates a task and immediately runs the local Hermes classifier.
 - The local classifier returns `no_action` for closed or unavailable issues.
 - For active issues without a confident durable rule, it returns `ask_operator` and creates a local proposed action.
+- Older pending tasks for the same issue and strategy are marked `superseded` after a newer task is completed or failed.
+- Agent task cards show a human-readable decision summary first; raw JSON is available under `JSON`.
 - Manual JSON submission remains available for a future external Codex/LLM runner.
 - Neither path writes to Jira.
 
