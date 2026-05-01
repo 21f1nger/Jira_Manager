@@ -22,6 +22,9 @@
 - Jira project ids should be discovered from `/rest/api/2/project` instead of hardcoded in Python.
 - Jira issue type ids should be discovered from target project metadata instead of hardcoded in Python.
 - Per-project Customer Request Type selection should be editable through `config/request_type_rules.json`, with Python enforcing the safety order and Jira-valid value checks.
+- The web viewer should use the existing Python runtime, FastAPI, Uvicorn, SQLite, and static vanilla JS instead of adding a separate Node frontend stack at this stage.
+- Web viewer automation must be code-registered in Python; UI can toggle and request strategies but must not define arbitrary Jira-writing behavior.
+- Codex-facing work should be represented as local `agent_tasks` with prompt and response schema before any response becomes executable.
 
 ## Safety Decisions
 
@@ -33,6 +36,7 @@
 - Contextual Customer Request Type rules are advisory until checked against Jira's valid request-type list; if the exact name is unavailable, the code may use a contained-name match or safe fallback.
 - Automated Jira writes outside explicit operator commands require a separate implementation step and explicit safety policy.
 - An agent may propose a new rule, but durable rules should be written only after operator confirmation or repeated validated examples.
+- Web viewer actions are local-only until a separate approval/execution layer validates `proposed_actions` against durable rules.
 
 ## Runtime Decisions
 

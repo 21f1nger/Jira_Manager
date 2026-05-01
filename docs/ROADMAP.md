@@ -10,19 +10,21 @@ This file stores project goals that are not implemented yet, but should not be l
 
 ## Backlog
 
-### GOAL-001: Interactive database viewer
+### GOAL-001: Reactive web database viewer
 
 - Status: partially implemented
-- Motivation: visually inspect the current SQLite database state from the terminal.
-- Shape: console UI with interactive navigation, filtering, and issue detail views.
-- Candidate dependencies: `textual` or `rich`.
+- Motivation: visually inspect the current SQLite database state and later operate Hermes workflows from a local browser page.
+- Shape: local FastAPI backend with static reactive frontend, live issue table, detail views, filters, and automation drawer.
+- Candidate dependencies: `fastapi`, `uvicorn`; keep frontend static until build tooling is clearly needed.
 - Expected users: operator and AI agents investigating collected Jira data.
 - Notes:
   - The viewer should show latest issues, issue snapshots, status changes, and raw payload details.
   - It should be read-only at first.
-  - It can become an agent analysis tool before any web UI is needed.
+  - It can become an agent analysis and workflow control tool.
   - First implementation: `collect-auto` renders a live Rich table with latest issue states.
-  - Still missing: interactive navigation, issue detail view, snapshot history view, filtering.
+  - Web implementation: `jira-manager web-viewer` serves a live issue table, issue detail panel, filters, and automation drawer.
+  - Automation drawer currently manages local strategy state, proposed actions, and Codex tasks only.
+  - Still missing: approval workflow, validated agent response ingestion, Jira-writing execution layer, richer detail view, and strategy-specific configuration UI.
 
 ### GOAL-002: Agent-oriented structured logging
 

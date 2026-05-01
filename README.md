@@ -59,6 +59,7 @@ JIRA_WEB_HEADLESS=true
 ./uv/uv run jira-manager refresh-known
 ./uv/uv run jira-manager collect-once
 ./uv/uv run jira-manager collect-auto --interval 60 --limit 50
+./uv/uv run jira-manager web-viewer --host 127.0.0.1 --port 8765
 ./uv/uv run jira-manager login-web --force --check
 ./uv/uv run jira-manager move-issue ISSUE-123 --to FD
 ./uv/uv run jira-manager move-issue ISSUE-123 --to FD --confirm
@@ -66,6 +67,8 @@ JIRA_WEB_HEADLESS=true
 ```
 
 `collect-auto` запускает сборщик в цикле и держит на экране живую таблицу последних 50 текущих состояний из базы. Остановка: `Ctrl+C`.
+
+`web-viewer` запускает локальную веб-страницу с живой таблицей заявок, фильтрами, детальной панелью и drawer-панелью автоматизаций. Текущий viewer не пишет в Jira: он управляет только локальными стратегиями, proposed actions и Codex agent tasks.
 
 `login-web` обновляет Jira web-сессию через Playwright в headless-режиме и сохраняет cookies в `JIRA_WEB_STORAGE_STATE`.
 
@@ -97,3 +100,5 @@ Cookie можно положить в локальный `.env`, передат�
 Начинать чтение с [AGENTS.md](AGENTS.md), затем открыть документы из `docs/`.
 
 Промежуточные цели и будущие идеи хранятся в [docs/ROADMAP.md](docs/ROADMAP.md).
+
+Архитектура web viewer и границы автоматизаций описаны в [docs/WEB_VIEWER.md](docs/WEB_VIEWER.md).

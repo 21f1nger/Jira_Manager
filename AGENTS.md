@@ -12,7 +12,8 @@
 4. Read [docs/agent/HERMES_METHOD.md](docs/agent/HERMES_METHOD.md).
 5. Read [docs/agent/TICKET_RULES.md](docs/agent/TICKET_RULES.md).
 6. Read [docs/ROADMAP.md](docs/ROADMAP.md) when planning or choosing next implementation work.
-7. Open [docs/CHANGELOG.md](docs/CHANGELOG.md) only when history matters.
+7. Read [docs/WEB_VIEWER.md](docs/WEB_VIEWER.md) for web viewer, automation panel, or Codex task workflow.
+8. Open [docs/CHANGELOG.md](docs/CHANGELOG.md) only when history matters.
 
 ## Operating Policy
 

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Jira Manager</title>
+    <link rel="stylesheet" href="/static/viewer.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>Jira Manager</h1>
+        <p id="revision">Connecting...</p>
+      </div>
+      <div class="actions">
+        <button id="refreshButton" type="button">Refresh</button>
+        <button id="automationButton" type="button">Automations</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="issues">
+        <div class="sectionHeader">
+          <h2>Live Issues</h2>
+          <div class="filters">
+            <input id="searchInput" type="search" placeholder="Search key or summary">
+            <select id="projectFilter"><option value="">All projects</option></select>
+            <select id="statusFilter"><option value="">All statuses</option></select>
+            <select id="availabilityFilter"><option value="">All availability</option></select>
+          </div>
+        </div>
+        <div class="tableWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Key</th>
+                <th>Project</th>
+                <th>Status</th>
+                <th>Availability</th>
+                <th>Summary</th>
+                <th>Updated</th>
+              </tr>
+            </thead>
+            <tbody id="issuesBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="detail">
+        <div class="sectionHeader">
+          <h2>Issue Detail</h2>
+          <button id="codexTaskButton" type="button" disabled>Ask Codex</button>
+        </div>
+        <div id="detailBody" class="empty">Select an issue.</div>
+      </aside>
+    </main>
+
+    <aside id="automationDrawer" class="drawer" aria-hidden="true">
+      <div class="drawerHeader">
+        <div>
+          <h2>Automations</h2>
+          <p>Strategies create proposals or agent tasks. Jira writes stay disabled here.</p>
+        </div>
+        <button id="closeDrawerButton" type="button">Close</button>
+      </div>
+      <section>
+        <h3>Strategies</h3>
+        <div id="strategyList" class="strategyList"></div>
+      </section>
+      <section>
+        <h3>Proposed Actions</h3>
+        <div id="actionsList" class="list"></div>
+      </section>
+      <section>
+        <h3>Agent Tasks</h3>
+        <div id="agentTasksList" class="list"></div>
+      </section>
+    </aside>
+    <div id="drawerBackdrop" class="backdrop"></div>
+
+    <script src="/static/viewer.js"></script>
+  </body>
+</html>

@@ -35,6 +35,10 @@
 - `list-projects` prints Jira projects currently visible to the configured token.
 - Jira issue type ids are discovered dynamically from `/rest/api/2/project/{KEY}` `issueTypes`; `move-issue --issue-type NAME` no longer requires hardcoded issue type ids.
 - `list-issue-types --project KEY` prints issue types currently available in the project.
+- `web-viewer` is implemented on branch `feature/web-viewer-automation` as a local FastAPI + static JS dashboard.
+- Web viewer live table reads SQLite through `/api/issues` and refreshes through SSE `/api/stream`.
+- Web viewer automation drawer can enable registered strategies, create local proposed actions, and create local Codex tasks; it does not write to Jira.
+- Web viewer architecture and safety boundary are documented in `docs/WEB_VIEWER.md`.
 - Latest auto-login/request-type test: saved Jira web storage state was deleted, `move-issue` refreshed cookies through Playwright automatically, and a test issue moved between `HD` and `LOG` with Customer Request Type ending as `Консультация`.
 - Live move tests confirmed that one stable Jira issue id keeps one local history across moves between projects; older concrete test issues may be deleted and must not be treated as live references.
 - Latest `refresh-known` result after availability migration: 130 active issues refreshed, 1 known issue marked `not_found`, 0 forbidden, 0 failed.
@@ -47,7 +51,7 @@
 1. Use `Jira_manager.command` for operator launch on macOS.
 2. Use `collect-auto --interval 60 --limit 50` for continuous data collection and live database visibility.
 3. For project moves, run `move-issue` without `--confirm` first, inspect the plan, Customer Request Type, and rule decision, then repeat with `--confirm` only after operator approval.
-4. Choose the next implementation target from `docs/ROADMAP.md`.
+4. Continue web viewer work from `docs/WEB_VIEWER.md` before adding Jira-writing web actions.
 
 ## Active Blocker
 

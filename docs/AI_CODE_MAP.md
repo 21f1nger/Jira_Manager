@@ -105,6 +105,21 @@
    - save storage state to `JIRA_WEB_STORAGE_STATE`
 4. optionally verify cookies against Jira dashboard with `--check`
 
+### flow.web_viewer
+
+1. `cli.cmd_web_viewer`
+2. `config.load_config`
+3. `db.connect`
+4. `db.init_db`
+5. `web_viewer.run_web_viewer`
+6. `web_viewer.create_app`
+   - serves static viewer files from `src/jira_manager/static/`
+   - exposes read APIs for latest issues, issue detail, aliases, snapshots, events, stats, and revision
+   - exposes SSE `/api/stream` for live database refresh
+   - exposes local automation APIs for strategy state, proposed actions, and Codex tasks
+7. Browser renders the live table and automation drawer.
+8. Automation drawer writes only local automation metadata, not Jira.
+
 ## Module Index
 
 - `src/jira_manager/config.py`
@@ -119,13 +134,19 @@
   Poll and known-issue refresh orchestration, including Jira availability error handling.
 - `src/jira_manager/collector_ui.py`
   Rich-based collection cycle, live table, and menu helpers.
+- `src/jira_manager/automation.py`
+  Registered automation strategies, local proposed actions, and local Codex task creation.
 - `src/jira_manager/move_issue.py`
   HTTP-only Jira project move workflow, move form parsing, Customer Request Type handling, and REST verification.
   Target project ids and issue type ids are resolved dynamically from Jira project metadata.
 - `src/jira_manager/request_type_rules.py`
   Configurable Customer Request Type classifier for Jira moves.
+- `src/jira_manager/web_viewer.py`
+  FastAPI app factory, viewer API endpoints, SSE stream, and Uvicorn runner.
 - `src/jira_manager/web_session.py`
   Playwright-based Jira web login, saved storage-state cookie extraction, and cookie validation helpers.
+- `src/jira_manager/static/`
+  Static web viewer frontend.
 - `src/jira_manager/cli.py`
   Console commands.
 
@@ -137,6 +158,8 @@
   Local Playwright storage state for Jira web cookies; secret and gitignored.
 - `config/request_type_rules.json`
   Editable Customer Request Type fallbacks and keyword rules.
+- `docs/WEB_VIEWER.md`
+  Web viewer architecture, automation boundary, and Codex task contract.
 - `docs/agent/TICKET_RULES.md`
   Durable ticket handling skills.
 
@@ -151,3 +174,9 @@
   Deduplication uses `state_fingerprint`, so different raw JSON payload shapes do not create duplicate states.
 - `issue_events`
   Append-only technical availability events such as `not_found`, `forbidden`, and `refresh_failed`.
+- `automation_strategy_states`
+  Local enabled/mode state for registered automation strategies.
+- `proposed_actions`
+  Local pending actions created by strategies or future validated agent responses.
+- `agent_tasks`
+  Local Codex task prompts, schemas, responses, statuses, and errors.

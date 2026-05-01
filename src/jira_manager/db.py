@@ -78,6 +78,57 @@ ON issue_events(jira_issue_id);
 
 CREATE INDEX IF NOT EXISTS idx_issue_events_observed_at
 ON issue_events(observed_at);
+
+CREATE TABLE IF NOT EXISTS automation_strategy_states (
+    strategy_id TEXT PRIMARY KEY,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    mode TEXT NOT NULL DEFAULT 'suggest',
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS proposed_actions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    jira_issue_id TEXT NOT NULL,
+    issue_key TEXT,
+    source TEXT NOT NULL,
+    strategy_id TEXT NOT NULL,
+    action_type TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    confidence REAL,
+    payload_json TEXT NOT NULL,
+    response_json TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    error TEXT,
+    FOREIGN KEY(jira_issue_id) REFERENCES issues(jira_issue_id)
+);
+
+CREATE TABLE IF NOT EXISTS agent_tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    jira_issue_id TEXT NOT NULL,
+    issue_key TEXT,
+    strategy_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    prompt TEXT NOT NULL,
+    response_schema_json TEXT NOT NULL,
+    response_json TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    error TEXT,
+    FOREIGN KEY(jira_issue_id) REFERENCES issues(jira_issue_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_proposed_actions_issue_id
+ON proposed_actions(jira_issue_id);
+
+CREATE INDEX IF NOT EXISTS idx_proposed_actions_status
+ON proposed_actions(status);
+
+CREATE INDEX IF NOT EXISTS idx_agent_tasks_issue_id
+ON agent_tasks(jira_issue_id);
+
+CREATE INDEX IF NOT EXISTS idx_agent_tasks_status
+ON agent_tasks(status);
 """
 
 

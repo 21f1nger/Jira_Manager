@@ -13,6 +13,7 @@ from jira_manager.move_issue import JiraMoveError, JiraWebMoveClient
 from jira_manager.poller import poll_once, refresh_known_issues
 from jira_manager.repository import list_issues, upsert_issue_snapshot
 from jira_manager.web_session import JiraWebSessionError, JiraWebSessionManager, jira_cookie_is_accepted
+from jira_manager.web_viewer import run_web_viewer
 
 
 def _add_common_jql(parser: argparse.ArgumentParser) -> None:
@@ -117,6 +118,14 @@ def cmd_collect_auto(args: argparse.Namespace) -> None:
         run_auto_collector(config, interval=args.interval, limit=args.limit)
     except KeyboardInterrupt:
         Console().print("\n[yellow]Collector stopped.[/yellow]")
+
+
+def cmd_web_viewer(args: argparse.Namespace) -> None:
+    config = load_config()
+    with connect(config.db_path) as conn:
+        init_db(conn)
+    print(f"Starting Jira Manager web viewer: http://{args.host}:{args.port}")
+    run_web_viewer(config, host=args.host, port=args.port)
 
 
 def cmd_menu(_args: argparse.Namespace) -> None:
@@ -304,6 +313,14 @@ def build_parser() -> argparse.ArgumentParser:
     collect_auto_parser.add_argument("--interval", type=int, default=60)
     collect_auto_parser.add_argument("--limit", type=int, default=50)
     collect_auto_parser.set_defaults(func=cmd_collect_auto)
+
+    web_viewer_parser = subparsers.add_parser(
+        "web-viewer",
+        help="Start the local reactive web viewer and automation control panel.",
+    )
+    web_viewer_parser.add_argument("--host", default="127.0.0.1")
+    web_viewer_parser.add_argument("--port", type=int, default=8765)
+    web_viewer_parser.set_defaults(func=cmd_web_viewer)
 
     menu_parser = subparsers.add_parser("menu", help="Open the interactive launcher menu.")
     menu_parser.set_defaults(func=cmd_menu)

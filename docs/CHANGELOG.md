@@ -51,3 +51,11 @@
 - Removed hardcoded target project ids from `move-issue`; target ids are now resolved from Jira by project key.
 - Added per-project issue type discovery through `/rest/api/2/project/{KEY}` and `jira-manager list-issue-types`.
 - Removed hardcoded issue type ids from `move-issue`; issue type ids are now resolved by name from the target project.
+- Created branch `feature/web-viewer-automation` for the reactive web viewer and automation control panel.
+- Added FastAPI/Uvicorn dependencies and `jira-manager web-viewer`.
+- Added local web viewer APIs for latest issues, issue details, aliases, snapshots, events, stats, revision, and SSE live updates.
+- Added static web viewer frontend with live issue table, filters, detail panel, and automation drawer.
+- Added local automation tables for strategy state, proposed actions, and Codex agent tasks.
+- Added `automation.py` with registered safe strategies: duplicate-title proposals and Codex classification task creation.
+- Added `docs/WEB_VIEWER.md` for viewer architecture, automation safety boundary, and Codex JSON response contract.
+- Updated `AGENTS.md` read order for web viewer and automation workflow tasks.

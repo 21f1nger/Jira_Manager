@@ -286,3 +286,127 @@ def list_issue_keys(conn: sqlite3.Connection, jira_issue_id: str) -> list[sqlite
             (jira_issue_id,),
         )
     )
+
+
+def get_issue_row(conn: sqlite3.Connection, jira_issue_id: str) -> sqlite3.Row | None:
+    return conn.execute(
+        """
+        SELECT
+            jira_issue_id,
+            current_issue_key,
+            first_seen_at,
+            last_seen_at,
+            current_project_key,
+            current_status,
+            current_summary,
+            current_assignee,
+            current_reporter,
+            current_updated_at,
+            current_availability,
+            availability_checked_at,
+            availability_error,
+            raw_json
+        FROM issues
+        WHERE jira_issue_id = ?
+        """,
+        (jira_issue_id,),
+    ).fetchone()
+
+
+def list_issue_snapshots(conn: sqlite3.Connection, jira_issue_id: str, *, limit: int = 100) -> list[sqlite3.Row]:
+    return list(
+        conn.execute(
+            """
+            SELECT
+                id,
+                jira_issue_id,
+                observed_issue_key,
+                observed_at,
+                project_key,
+                status_name,
+                summary,
+                assignee,
+                reporter,
+                jira_updated_at,
+                raw_json
+            FROM issue_snapshots
+            WHERE jira_issue_id = ?
+            ORDER BY observed_at DESC, id DESC
+            LIMIT ?
+            """,
+            (jira_issue_id, limit),
+        )
+    )
+
+
+def list_issue_events(conn: sqlite3.Connection, jira_issue_id: str, *, limit: int = 100) -> list[sqlite3.Row]:
+    return list(
+        conn.execute(
+            """
+            SELECT
+                id,
+                jira_issue_id,
+                event_type,
+                observed_at,
+                issue_key,
+                http_status,
+                message,
+                raw_json
+            FROM issue_events
+            WHERE jira_issue_id = ?
+            ORDER BY observed_at DESC, id DESC
+            LIMIT ?
+            """,
+            (jira_issue_id, limit),
+        )
+    )
+
+
+def issue_stats(conn: sqlite3.Connection) -> dict[str, Any]:
+    def grouped(column: str) -> list[dict[str, Any]]:
+        return [
+            {"name": row["name"] or "-", "count": row["count"]}
+            for row in conn.execute(
+                f"""
+                SELECT COALESCE({column}, '-') AS name, COUNT(*) AS count
+                FROM issues
+                GROUP BY COALESCE({column}, '-')
+                ORDER BY count DESC, name ASC
+                """
+            )
+        ]
+
+    totals = conn.execute(
+        """
+        SELECT
+            COUNT(*) AS issues,
+            (SELECT COUNT(*) FROM issue_snapshots) AS snapshots,
+            (SELECT COUNT(*) FROM issue_events) AS events,
+            (SELECT COUNT(*) FROM proposed_actions WHERE status = 'pending') AS pending_actions,
+            (SELECT COUNT(*) FROM agent_tasks WHERE status = 'pending') AS pending_agent_tasks,
+            MAX(last_seen_at) AS last_seen_at
+        FROM issues
+        """
+    ).fetchone()
+    return {
+        "totals": dict(totals) if totals else {},
+        "by_project": grouped("current_project_key"),
+        "by_status": grouped("current_status"),
+        "by_availability": grouped("current_availability"),
+    }
+
+
+def database_revision(conn: sqlite3.Connection) -> dict[str, Any]:
+    row = conn.execute(
+        """
+        SELECT
+            COUNT(*) AS issue_count,
+            COALESCE(MAX(last_seen_at), '') AS last_seen_at,
+            (SELECT COUNT(*) FROM issue_snapshots) AS snapshot_count,
+            (SELECT COALESCE(MAX(observed_at), '') FROM issue_snapshots) AS last_snapshot_at,
+            (SELECT COUNT(*) FROM proposed_actions) AS proposed_action_count,
+            (SELECT COUNT(*) FROM agent_tasks) AS agent_task_count
+        FROM issues
+        """
+    ).fetchone()
+    return dict(row) if row else {}
